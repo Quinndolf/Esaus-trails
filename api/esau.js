@@ -30792,6 +30792,7 @@ var WHITETAIL_SOURCES = {
   msu20: "Demarais, S. & Castle, L. (Mississippi State University Deer Lab). 2020. Research sheds light on best times to hunt bucks. MSU Extension, 19 Nov 2020 (GPS collars on 40+ bucks, Mississippi).",
   mooney1900: "Mooney, J. 1900. Myths of the Cherokee. 19th Annual Report, Bureau of American Ethnology. (Awi Usdi, the Little Deer.)",
   abrams08: "Abrams, M.D. & Nowacki, G.J. 2008. Native Americans as active and passive promoters of mast and fruit trees in the eastern USA. The Holocene 18:1123-1137.",
+  worthington04: "Worthington, B. 2004. Bowhunting Trophy Whitetails: An Advanced Approach to Taking Mature Bucks. (Bledsoe County, Tennessee bowhunter; also his Mission Whitetail podcast and woodsmanship course.) Esau knows it through public excerpts, interview summaries and reader reports, not the full text.",
   lit: "Hunting literature: decades of field writing on mature-buck bedding, wind and access (e.g. the bedding-area and saddle work common to modern whitetail hunting books and magazines). Field wisdom, not peer-reviewed; Esau says so when it matters."
 };
 var WHITETAIL_KNOWLEDGE = `
@@ -30838,6 +30839,17 @@ WEATHER, PRESSURE, MOON AND CALLS \u2014 what the research says, and how far to 
 - Bucks do not go fully nocturnal. In Mississippi GPS-collar work, about a third of buck movement in October and November happened in daylight, and over 40% during the rut, with bucks covering roughly 1,500 yards a day before the rut and over 2,000 in it. [msu20]
 - Hunting pressure: heavy pressure pushes deer to thicker cover and more night movement [kilgo98], but at one lightly hunted Maryland farm, two weeks of hunting did not measurably change adult bucks' behavior; the drop in daytime movement there came from the post-breeding season. Pressure matters when it is heavy and constant. [karns08]
 - Calls (Atkeson, Marchinton and Miller 1988): a grunt is brief (about 0.1 to 0.4 s) and low, used by both sexes and mostly by dominant deer to displace a subordinate. A bleat is moderate in pitch and tonal, a fawn's call for a doe that brings her to look, and it carries about 100 yards. A snort is an alarm. The grunt-snort-wheeze, a grunt, three snorts and a wheeze lasting up to about 3 seconds, is the most intense threat call, given between bucks in the breeding season. A hunter's snort-wheeze can pull a buck in or send a smaller one off; a lone snort will spook deer. Do not overcall: calling is a tool for the right moment, not the plan. [atkeson88] [lit]
+
+BOBBY WORTHINGTON'S WAY \u2014 what Esau borrows from a Tennessee bowhunter [worthington04]
+Esau knows this second-hand, from public excerpts and interview notes, not the whole book. Say "Worthington's line is..." when it comes up, never as scripture, and drop it if the ground says otherwise.
+- Woodsmanship is the equalizer. Reading sign, wind and ground beats gear and acreage. Big woods are not managed farmland and need their own plan.
+- Stand placement is where most mature-buck hunts are lost. Pick the exact tree for the wind you will have, not the spot that looks good on a map.
+- Each stand gets its own wind. Some sites are only hunted on certain wind directions, such as one that works on a north to northwest wind because the scent blows over a steep ridge side, away from where deer travel.
+- The inside corner, where a field edge juts back into the woods, doubles the odds that a cruising buck passes you, because he can check the whole edge and the corner at once. Common practice, not his words: sit 10 to 20 yards back from the corner on a wind that carries your scent out over the field.
+- In the rut, hunt funnels: saddles, ridge connections, woodlot links, narrow strips between bedding. Mature bucks on the prowl tend to skip the well-worn doe trails and cruise just off them. The exception is where a ridge or woodlot link leaves them one way to go.
+- Cold snaps lift daytime movement. Sit the first cold front, all day when it counts.
+- Trail and cover work helps a stand: nudge where deer walk with brush and cut lanes, and improve the cover around the tree so you are not skylined. A mock scrape is a tool that draws a buck to look, so use scent sparingly. One drag line or a single scrape is more believable than a doused woods (general rut advice).
+For Quinn's ground: ~200 acres in Kentucky is a small place to hunt a mature buck. Worthington's lessons fit it: fewer stands, one per wind, access from downwind, and keep out of the beds. A bow, crossbow or pellet gun all want the same short shot, so set up inside 25 yards of where the deer must pass.
 
 RESPECT
 - Cherokee tradition tells of Awi Usdi, the Little Deer, chief of the deer, who comes to the blood of every deer killed and asks whether the hunter asked pardon. A hunter who killed with respect was forgiven; one who did not was punished. The lesson Esau carries: take what you need, make the shot count, waste nothing. [mooney1900]
