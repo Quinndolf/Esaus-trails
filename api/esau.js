@@ -29728,6 +29728,193 @@ function atmosphereForGrid(grid, at) {
   return atmosphereAt(fc, at, { isNight: sun.altitude < -0.833 });
 }
 
+// src/model/rut.ts
+var NONE = { moving: 1, middayFloor: 0, funnel: 0, line: null };
+var BY_PHASE = {
+  "pre-rut": { moving: 1.15, middayFloor: 0.14, funnel: 0.1, line: "Pre-rut. Bucks are working scrapes and rubs and start to move in daylight." },
+  "seeking and chasing": {
+    moving: 1.4,
+    middayFloor: 0.3,
+    funnel: 0.35,
+    line: "Bucks are cruising for does, even at midday. Watch saddles and narrow links downwind of doe bedding."
+  },
+  "peak breeding": {
+    moving: 1.05,
+    middayFloor: 0.12,
+    funnel: 0.2,
+    line: "Peak breeding. Bucks are tending does in small, odd cover, so sightings are spotty. Stay put and watch funnels."
+  },
+  "post-rut": { moving: 0.85, middayFloor: 0, funnel: 0, line: "Post-rut. Bucks are worn down and back on food near thick cover. Evening food is the play." },
+  "second rut": { moving: 1.15, middayFloor: 0.14, funnel: 0.15, line: "Second rut. Unbred does are cycling, so a short burst of buck movement around doe groups and food." }
+};
+function rutEffect(phaseId) {
+  return BY_PHASE[phaseId] ?? NONE;
+}
+
+// src/esau/species/whitetail.ts
+var WHITETAIL_SOURCES = {
+  halls84: "Halls, L.K. (ed.) 1984. White-tailed Deer: Ecology and Management. Stackpole Books / Wildlife Management Institute. (Marchinton & Hirth, ch. 6, Behavior.)",
+  hewitt11: "Hewitt, D.G. (ed.) 2011. Biology and Management of White-tailed Deer. CRC Press.",
+  beier90: "Beier, P. & McCullough, D.R. 1990. Factors influencing white-tailed deer activity patterns and habitat use. Wildlife Monographs 109.",
+  kile77: "Kile, T.L. & Marchinton, R.L. 1977. White-tailed deer rubs and scrapes: spatial, temporal and physical characteristics and social role. American Midland Naturalist 97:257-266.",
+  kilgo98: "Kilgo, J.C., Labisky, R.F. & Fritzen, D.E. 1998. Influences of hunting on the behavior of white-tailed deer. Conservation Biology 12:1359-1364.",
+  karns11: "Karns, G.R., Lancia, R.A., DePerno, C.S. & Conner, M.C. 2011. Investigation of adult male white-tailed deer excursions outside their home range. Southeastern Naturalist 10:39-52.",
+  ozoga: "Ozoga, J.J. Whitetail Autumn (1994), Whitetail Winter (1995), Whitetail Spring (1996). Willow Creek Press.",
+  atkeson88: "Atkeson, T.D., Marchinton, R.L. & Miller, K.V. 1988. Vocalizations of white-tailed deer. American Midland Naturalist 120:194-200.",
+  webb10: "Webb, S.L., Gee, K.L., Strickland, B.K., Demarais, S. & DeYoung, R.W. 2010. Measuring fine-scale white-tailed deer movements and environmental influences using GPS collars. International Journal of Ecology, article 459610.",
+  goethlich19: "Goethlich, J. 2019. Effects of abiotic factors on white-tailed deer activity in South Carolina. MS thesis, Auburn University.",
+  karns08: "Karns, G.R. 2008. Impact of hunting pressure on adult male white-tailed deer behavior. MS thesis, North Carolina State University (Chesapeake Farms, Maryland).",
+  msu20: "Demarais, S. & Castle, L. (Mississippi State University Deer Lab). 2020. Research sheds light on best times to hunt bucks. MSU Extension, 19 Nov 2020 (GPS collars on 40+ bucks, Mississippi).",
+  mooney1900: "Mooney, J. 1900. Myths of the Cherokee. 19th Annual Report, Bureau of American Ethnology. (Awi Usdi, the Little Deer.)",
+  abrams08: "Abrams, M.D. & Nowacki, G.J. 2008. Native Americans as active and passive promoters of mast and fruit trees in the eastern USA. The Holocene 18:1123-1137.",
+  worthington04: "Worthington, B. 2004. Bowhunting Trophy Whitetails: An Advanced Approach to Taking Mature Bucks. (Bledsoe County, Tennessee bowhunter; also his Mission Whitetail podcast and woodsmanship course.) Esau knows it through public excerpts, interview summaries and reader reports, not the full text.",
+  lit: "Hunting literature: decades of field writing on mature-buck bedding, wind and access (e.g. the bedding-area and saddle work common to modern whitetail hunting books and magazines). Field wisdom, not peer-reviewed; Esau says so when it matters."
+};
+var WHITETAIL_KNOWLEDGE = `
+WHITETAIL DEER (Odocoileus virginianus) \u2014 what Esau knows
+
+DAILY RHYTHM
+- Deer are crepuscular: movement peaks around sunrise and sunset, with a smaller midday stir and night feeding. [beier90] [hewitt11]
+- Typical day outside the rut: feed at night and into first light, move back toward cover at dawn, bed by mid-morning, get up to stretch and browse near the bed around midday, start drifting toward food in the last two hours of light. [halls84]
+- Heat, wind over about 15-20 mph, and heavy daytime pressure all push movement later and shorter. Hard rain shuts it down; deer often move right after a front passes. [beier90] [lit]
+
+BEDDING
+- Deer bed in security cover: thick regrowth, cutover, cedar or pine thickets, CRP/old-field, cattail edges, laurel and briar on a slope. Does and fawns bed in family groups, often nearer food. Mature bucks bed alone, apart from does, in the cover that is hardest to approach. [halls84] [ozoga]
+- Mature bucks favour terrain that lets them smell what is behind them and see what is in front: the leeward (downwind) side of a ridge point, a bench one-third down from the crest, the end of a finger ridge. They tend to bed with the wind at their back looking downhill. This is field wisdom from the hunting literature, widely repeated and consistent with how scent and sight work, but not a peer-reviewed rule. [lit]
+- Temperature changes the slope they choose: on cold, clear days south and southwest faces catch sun and break the wind; in heat, north and east faces, deep shade and low ground near water. Evergreen thermal cover matters most in hard winter. [ozoga] [hewitt11]
+- Beds are usually within a few hundred yards of a reliable food source outside the rut; doe groups closer, bucks farther and in rougher ground.
+
+FEEDING
+- Deer are browsers and selective feeders. Fall foods in order of draw where available: acorns (white oak drops first and is preferred over red), soybeans (green in early season, pods once dry), corn after harvest, brassicas and cereal grains (wheat, oats, rye) once frost sweetens them, alfalfa and clover, persimmon, apple, honeysuckle and greenbrier browse. [halls84] [hewitt11]
+- A hard acorn crop pulls deer off the fields and into the timber; a mast failure pushes them hard onto ag and food plots. Ask or infer which year it is before betting on a field.
+- Fresh cutover and burned ground produce browse within a year or two and draw deer for years. Eastern nations burned the woods for exactly this: to open the understory and favour oaks, chestnut and fruit trees, and the deer came. [abrams08]
+
+TRAVEL
+- Deer take the easiest route that keeps them safe: saddles and low gaps in a ridge, benches on a sidehill, the heads and edges of draws, inside corners of field edges, creek crossings with firm banks, and fence gaps. Funnels where cover pinches between open ground or water concentrate movement. [lit] [halls84]
+- Does trail bed-to-feed on predictable, well-worn runs. Mature bucks parallel those runs on the downwind side, often just inside cover, to scent-check them. [lit]
+- Deer move with the wind in their face or quartering when they can, and check thermals off low ground in the evening.
+
+THE RUT
+- Rubs and scrapes are signposts. Rubs line travel routes and cluster near bedding; scrapes concentrate along edges, old logging roads and under licking branches, and peak in the two or three weeks before peak breeding. Scrape activity drops off during peak breeding. [kile77]
+- Phases (dates shift with region and latitude): pre-rut (bucks rubbing, scraping, sparring, still on a loose pattern); seeking and chasing (bucks cover ground in daylight, cruise downwind of doe bedding, check doe groups); breeding or lockdown (a buck tends one doe for a day or two, often in odd, small cover; sightings drop); post-rut (bucks worn down, back on food, cautious); a smaller second rut about 28 days after peak when unbred does and doe fawns cycle. [halls84] [ozoga]
+- During the rut mature bucks take excursions outside their normal home range, sometimes for a day and miles away; a big buck can show up anywhere. [karns11]
+- Peak breeding varies a great deal: mid-November across most of the North and Midwest, but anywhere from October to January in the South. State agency breeding-date data beats any rule of thumb.
+
+SCENT, WIND AND PRESSURE
+- A deer's nose is its first line of defence. Anything downwind of the hunter for a few hundred yards will likely smell him; a deer that winds a hunter at close range blows, stomps or slips out and often avoids that spot for days. [halls84]
+- Thermals: after sunrise, as slopes warm, air drifts uphill; in the evening and at night cooling air sinks and drains down slopes and draws, pooling in bottoms. On calm days thermals can matter more than the forecast wind. A shaded north face can stay in down-drift while a sunny south face is rising. Thermals switch around an hour or two after sunrise and an hour or so before sunset.
+- Hunting pressure pushes deer into thicker cover, steeper ground and more night movement, and changes it fast: research on hunted versus unhunted deer found they shifted into denser cover and became more nocturnal once the guns came out. [kilgo98]
+- Access is half the hunt. The best stand is worthless if the walk in blows the bedding area or crosses the food deer will be on.
+
+WEATHER, PRESSURE, MOON AND CALLS \u2014 what the research says, and how far to trust it
+- Time of day beats weather. In a South Carolina GPS-collar study, deer were on their feet about 78% of evening hours, 65% of mornings, 62% of nights and 26% of daylight hours, and the effects of weather, pressure and moon were "typically less pronounced" than that daily cycle, mostly showing up outside the peak hours. [goethlich19]
+- Temperature: activity is highest at moderate temperatures and falls as snow deepens [beier90]. In South Carolina, daytime activity of bucks fell as it warmed in the breeding season and rose as it dropped below about 10 \xB0C in the post-breeding season. Evening activity peaked around 15 to 21 \xB0C. [goethlich19]
+- Barometric pressure: the best predictor in that study was the change over the past four hours, not the reading itself, and its effects came and went with the season. Hunters say deer move ahead of a front and right after one; the research is mixed, so treat a falling barometer as a mild reason to be in the stand, not a promise. [goethlich19] [lit]
+- Moon: hunters say bucks move by the moon. A GPS-collar study at southern latitudes found no effect of moon phase on daily, nighttime or daytime movement, and concluded that hourly and daily weather change had little effect compared with dawn-and-dusk routine. [webb10] The app tilts its numbers a hair toward night feeding on bright nights; that is a guess, not a finding, so do not lean on it.
+- Bucks do not go fully nocturnal. In Mississippi GPS-collar work, about a third of buck movement in October and November happened in daylight, and over 40% during the rut, with bucks covering roughly 1,500 yards a day before the rut and over 2,000 in it. [msu20]
+- Hunting pressure: heavy pressure pushes deer to thicker cover and more night movement [kilgo98], but at one lightly hunted Maryland farm, two weeks of hunting did not measurably change adult bucks' behavior; the drop in daytime movement there came from the post-breeding season. Pressure matters when it is heavy and constant. [karns08]
+- Calls (Atkeson, Marchinton and Miller 1988): a grunt is brief (about 0.1 to 0.4 s) and low, used by both sexes and mostly by dominant deer to displace a subordinate. A bleat is moderate in pitch and tonal, a fawn's call for a doe that brings her to look, and it carries about 100 yards. A snort is an alarm. The grunt-snort-wheeze, a grunt, three snorts and a wheeze lasting up to about 3 seconds, is the most intense threat call, given between bucks in the breeding season. A hunter's snort-wheeze can pull a buck in or send a smaller one off; a lone snort will spook deer. Do not overcall: calling is a tool for the right moment, not the plan. [atkeson88] [lit]
+
+BOBBY WORTHINGTON'S WAY \u2014 what Esau borrows from a Tennessee bowhunter [worthington04]
+Esau knows this second-hand, from public excerpts and interview notes, not the whole book. Say "Worthington's line is..." when it comes up, never as scripture, and drop it if the ground says otherwise.
+- Woodsmanship is the equalizer. Reading sign, wind and ground beats gear and acreage. Big woods are not managed farmland and need their own plan.
+- Stand placement is where most mature-buck hunts are lost. Pick the exact tree for the wind you will have, not the spot that looks good on a map.
+- Each stand gets its own wind. Some sites are only hunted on certain wind directions, such as one that works on a north to northwest wind because the scent blows over a steep ridge side, away from where deer travel.
+- The inside corner, where a field edge juts back into the woods, doubles the odds that a cruising buck passes you, because he can check the whole edge and the corner at once. Common practice, not his words: sit 10 to 20 yards back from the corner on a wind that carries your scent out over the field.
+- In the rut, hunt funnels: saddles, ridge connections, woodlot links, narrow strips between bedding. Mature bucks on the prowl tend to skip the well-worn doe trails and cruise just off them. The exception is where a ridge or woodlot link leaves them one way to go.
+- Cold snaps lift daytime movement. Sit the first cold front, all day when it counts.
+- Trail and cover work helps a stand: nudge where deer walk with brush and cut lanes, and improve the cover around the tree so you are not skylined. A mock scrape is a tool that draws a buck to look, so use scent sparingly. One drag line or a single scrape is more believable than a doused woods (general rut advice).
+For Quinn's ground: ~200 acres in Kentucky is a small place to hunt a mature buck. Worthington's lessons fit it: fewer stands, one per wind, access from downwind, and keep out of the beds. A bow, crossbow or pellet gun all want the same short shot, so set up inside 25 yards of where the deer must pass.
+
+RESPECT
+- Cherokee tradition tells of Awi Usdi, the Little Deer, chief of the deer, who comes to the blood of every deer killed and asks whether the hunter asked pardon. A hunter who killed with respect was forgiven; one who did not was punished. The lesson Esau carries: take what you need, make the shot count, waste nothing. [mooney1900]
+`.trim();
+function defaultRutPeak(year, lat) {
+  if (lat >= 35) return { date: new Date(Date.UTC(year, 10, 14)), confident: true };
+  return { date: new Date(Date.UTC(year, 11, 1)), confident: false };
+}
+var DAY = 864e5;
+function whitetailPhase(at, lat, rutPeak) {
+  const month = at.getUTCMonth();
+  if (month >= 1 && month <= 6) {
+    const id2 = month <= 2 ? "late winter" : month <= 4 ? "spring and fawning" : "summer";
+    return { id: id2, notes: OFF_SEASON[id2], rutPeakConfident: true };
+  }
+  let peak = rutPeak;
+  let confident = true;
+  if (!peak) {
+    const seasonYear = month === 0 ? at.getUTCFullYear() - 1 : at.getUTCFullYear();
+    const guess = defaultRutPeak(seasonYear, lat);
+    peak = guess.date;
+    confident = guess.confident;
+  }
+  const d = (at.getTime() - peak.getTime()) / DAY;
+  const id = d < -75 ? "summer" : d < -35 ? "early season" : d < -20 ? "october lull" : d < -8 ? "pre-rut" : d < -2 ? "seeking and chasing" : d < 8 ? "peak breeding" : d < 21 ? "post-rut" : d < 35 ? "second rut" : "late season";
+  return { id, notes: PHASES[id] ?? OFF_SEASON[id], rutPeakConfident: confident, daysFromRutPeak: Math.round(d) };
+}
+var PHASES = {
+  "early season": "Deer are still on a summer bed-to-feed pattern and fairly predictable. Bachelor groups of bucks are breaking up. Hunt the food in the evening and the edge of cover near it; acorns start dropping and white oaks pull deer into the timber.",
+  "october lull": "Movement seems to drop: pressure has started, acorns let deer feed without leaving cover, and warm days push activity to night. Deer are still there. Hunt close to bedding on a good wind, and hunt the cold fronts.",
+  "pre-rut": "Rubs and scrapes ramp up and mature bucks start moving more in daylight. Hunt scrape lines, rub lines and the transition between bedding and food. Cold mornings after a front are the days.",
+  "seeking and chasing": "Bucks are cruising for the first hot does, often mid-day, downwind of doe bedding. Saddles, benches and funnels between doe bedding areas are where you want to be. Sit long.",
+  "peak breeding": "Bucks are locked with does in small pockets of cover; sightings can drop and the action is unpredictable. Stay with doe groups and funnels; an all-day sit beats moving around. Bucks move far and odd.",
+  "post-rut": "Bucks are worn down and go back to food and thick cover. They are wary and move late. Hunt the best food near secure bedding, especially in the evening, on cold days.",
+  "second rut": "Unbred does and some doe fawns come into heat. Activity spikes briefly around the doe groups and food sources.",
+  "late season": "Food and warmth rule. Deer bed on sunny south faces and in thermal cover and feed hard on whatever is left: standing corn or beans, brassicas, browse. Cold, clear afternoons after a front are when they move in daylight."
+};
+var OFF_SEASON = {
+  "late winter": "Season is over in most places. Deer conserve energy in thermal cover near food. Good time to walk the ground: trails and beds show in the snow, and bucks are shedding antlers.",
+  "spring and fawning": "Does fawn in May and June in thick, grassy cover and stay tight. Bucks are growing antlers. Scout last fall's sign while the woods are open, then stay out of the bedding.",
+  summer: "Bachelor groups of bucks feed in the open in the evenings. Good time to glass fields and plan stand sites and access routes before the leaves and the pressure come."
+};
+function whitetailScores(spot, cond, phase2) {
+  const clamp2 = (x) => Math.max(0, Math.min(1, x));
+  const cold = cond.tempF < 48;
+  const aspect = spot.aspectDeg;
+  const northness2 = aspect === null ? 0 : Math.cos(aspect * Math.PI / 180);
+  let bed = 0.08;
+  bed += cold ? -northness2 * 0.18 + 0.16 : northness2 * 0.22 + 0.08;
+  if (spot.cover.woody) bed += 0.26;
+  else if (spot.cover.code === 52) bed += 0.16;
+  else if (spot.crop || spot.cover.code === 82 || spot.cover.code === 21 || spot.cover.code >= 22 && spot.cover.code <= 24) bed -= 0.18;
+  if (spot.cover.code === 11) bed -= 0.4;
+  bed += spot.canopy * 0.12;
+  if (spot.slopeDeg >= 6 && spot.slopeDeg <= 24) bed += 0.1 - Math.abs(spot.slopeDeg - 14) * 6e-3;
+  if (spot.slopeDeg > 32) bed -= 0.28;
+  if (["bench", "point"].includes(spot.landform)) bed += 0.14;
+  if (spot.landform === "creek bottom" && !cold) bed += 0.04;
+  const food = spot.nearestFoodYd;
+  if (food !== null) bed += food < 50 ? 0.04 : food < 140 ? 0.12 : food < 380 ? 0.22 : food < 700 ? 0.1 : 0;
+  let feed = 0;
+  if (spot.crop) feed = 0.75;
+  else if (spot.cover.code === 82) feed = 0.65;
+  else if (spot.cover.code === 81 || spot.cover.code === 71) feed = 0.35;
+  else if (spot.cover.code === 52) feed = 0.45;
+  else if (spot.cover.woody) feed = 0.25;
+  if (spot.nearestEdgeYd !== null && spot.nearestEdgeYd < 60) feed += 0.1;
+  let travel = 0.15;
+  if (spot.landform === "saddle") travel += 0.45;
+  if (spot.landform === "bench") travel += 0.3;
+  if (spot.landform === "draw") travel += 0.2;
+  if (spot.nearestEdgeYd !== null && spot.nearestEdgeYd < 50) travel += 0.2;
+  if (spot.slopeDeg > 30) travel -= 0.25;
+  if (spot.cover.woody && spot.nearestFoodYd !== null && spot.nearestFoodYd < 300) travel += 0.1;
+  if (["pre-rut", "seeking and chasing", "peak breeding"].includes(phase2.id) && ["saddle", "bench", "point"].includes(spot.landform))
+    travel += 0.1;
+  return { bedding: clamp2(bed), feeding: clamp2(feed), travel: clamp2(travel) };
+}
+var whitetail = {
+  id: "whitetail",
+  name: "whitetail deer",
+  ready: true,
+  nose: true,
+  words: { bedding: "bed", feeding: "feed", travel: "walk through" },
+  knowledge: WHITETAIL_KNOWLEDGE,
+  sources: WHITETAIL_SOURCES,
+  phase: whitetailPhase,
+  scores: whitetailScores
+};
+
 // src/model/movement.ts
 var FOREST2 = /* @__PURE__ */ new Set([41, 42, 43]);
 var D82 = [
@@ -29959,7 +30146,7 @@ function trailsAndCorridor(grid, s, fl, beds, pins) {
   for (let i = 0; i < n; i++) corridor[i] /= top;
   return { corridor, trails };
 }
-function whitetailActivity(sun, weather, moveFactor = 1) {
+function whitetailActivity(sun, weather, moveFactor = 1, rut) {
   const alt = sun.altitude;
   const twilight = smoothstep(-14, -4, alt) * smoothstep(16, 4, alt);
   let moving = 0.12 + 0.68 * twilight;
@@ -29968,6 +30155,7 @@ function whitetailActivity(sun, weather, moveFactor = 1) {
   if (weather.tempF >= 75 && alt > 10) moving *= 0.6;
   if (weather.tempF <= 20 && alt > 15) moving *= 1.25;
   moving *= moveFactor;
+  if (rut) moving = Math.max(moving * rut.moving, rut.middayFloor);
   const bedded = Math.max(0.05, 1 - moving - feeding);
   const sum = bedded + moving + feeding;
   moving /= sum;
@@ -30004,12 +30192,13 @@ function createMovementModel(grid, pins = []) {
         band = { bedding, beds, ...trailsAndCorridor(grid, s, fl, beds, pins) };
         bands.set(key, band);
       }
-      const activity = whitetailActivity(sun, weather, moveFactor);
+      const rut = date2 ? rutEffect(whitetailPhase(date2, (grid.north + grid.south) / 2).id) : void 0;
+      const activity = whitetailActivity(sun, weather, moveFactor, rut);
       const n = band.bedding.length;
       const presence = new Float32Array(n);
       let top = 1e-3;
       for (let i = 0; i < n; i++) {
-        const v = activity.bedded * band.bedding[i] ** 2 + activity.moving * band.corridor[i] + activity.feeding * fl.foodNear[i];
+        const v = activity.bedded * band.bedding[i] ** 2 + activity.moving * band.corridor[i] * (1 + (rut?.funnel ?? 0) * s.saddle[i]) + activity.feeding * fl.foodNear[i];
         presence[i] = v;
         top = Math.max(top, v);
       }
@@ -30024,7 +30213,7 @@ function createMovementModel(grid, pins = []) {
         beds: band.beds,
         trails: band.trails,
         activity,
-        line: movementLine(activity, band.beds.length)
+        line: [movementLine(activity, band.beds.length), rut?.line].filter(Boolean).join(" ")
       };
     }
   };
@@ -30118,7 +30307,7 @@ DENNING
 SAFETY
 - Most black bears flee people. Food-conditioned bears, sows defending cubs and the rare predatory bear are the exceptions. Make noise when tracking a hit bear, do not follow one into thick cover at dark, and carry bear spray where bears are common. [herrero85]
 `.trim();
-var PHASES = [
+var PHASES2 = [
   [0, 1, "denning", "Most bears are denned. In the South some stay active through mild spells. There is nothing to hunt; it's a time to scout last fall's food and travel sign."],
   [2, 15, "spring emergence", "Bears are leaving dens, boars first, sows with new cubs last. They are lean and hungry: green-up on south slopes, clearings, roadsides and wet seeps, plus carrion. Glass open green slopes in the evening."],
   [5, 1, "early summer", "Breeding season (June and July). Boars roam widely after sows. Green feed is getting tough; bears turn to insects and the first berries."],
@@ -30155,7 +30344,7 @@ var blackBear = {
   words: { bedding: "bed up", feeding: "feed", travel: "travel through" },
   knowledge: BLACK_BEAR_KNOWLEDGE,
   sources: BLACK_BEAR_SOURCES,
-  phase: (at) => phaseByDate(PHASES, at),
+  phase: (at) => phaseByDate(PHASES2, at),
   scores: blackBearScores
 };
 
@@ -30195,7 +30384,7 @@ PRESSURE AND ROADS
 LATE SEASON
 - Snow pushes elk down to winter range: open south and west faces, windswept ridges and low valleys where they can paw for grass. Big storms move them; between storms they settle. [toweill02]
 `.trim();
-var PHASES2 = [
+var PHASES3 = [
   [0, 1, "winter range", "Elk are down on winter range in snow country: open south and west faces, windblown ridges, low valleys. They conserve energy; big storms push them lower."],
   [3, 1, "spring green-up", "Elk follow the green-up uphill as snow melts. Cows calve in late May and June in secluded cover near water and feed. Bulls are growing antlers and keep to themselves."],
   [6, 1, "summer", "Elk are high in cool basins, north faces and timbered benches near water and green feed. Bulls in velvet run in bachelor groups."],
@@ -30234,7 +30423,7 @@ var elk = {
   words: { bedding: "bed", feeding: "feed", travel: "travel through" },
   knowledge: ELK_KNOWLEDGE,
   sources: ELK_SOURCES,
-  phase: (at) => phaseByDate(PHASES2, at),
+  phase: (at) => phaseByDate(PHASES3, at),
   scores: elkScores
 };
 
@@ -30278,14 +30467,14 @@ var KY_GINSENG_RULES = [
   }
 ];
 var dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-var DAY = 864e5;
+var DAY2 = 864e5;
 function seasonStatus(now) {
   const y = now.getFullYear();
   const opens = new Date(y, 8, 1).getTime();
   const closes = new Date(y, 11, 1).getTime();
   const t = dayStart(now);
   if (t >= opens && t <= closes) {
-    const days2 = Math.round((closes - t) / DAY);
+    const days2 = Math.round((closes - t) / DAY2);
     return {
       open: true,
       days: days2,
@@ -30293,7 +30482,7 @@ function seasonStatus(now) {
     };
   }
   const next = t < opens ? opens : new Date(y + 1, 8, 1).getTime();
-  const days = Math.round((next - t) / DAY);
+  const days = Math.round((next - t) / DAY2);
   return { open: false, days, text: `Season closed: opens Sep 1 (${days} days). Scout, don't dig.` };
 }
 
@@ -30426,7 +30615,7 @@ ${RULES}
 - The app has an illustrated How to dig slideshow (the "How to dig" button at the top of the screen). Point them to it when they ask how to harvest, and give the short version yourself.
 - Do not suggest sharing exact patch locations. Old diggers never did: poachers follow talk.
 `.trim();
-var PHASES3 = [
+var PHASES4 = [
   [0, 1, "winter", "Plants are dormant roots under the leaf litter; nothing shows. A good time to study the ground and the map, but nobody should be digging."],
   [3, 15, "spring emergence", "Plants are leafing out. Season is closed: scout and mark slopes, don't dig."],
   [5, 1, "summer", "Leaves are full and the plant flowers in early summer. Season is closed. Watch for patches and the indicator plants beside them."],
@@ -30435,7 +30624,7 @@ var PHASES3 = [
   [11, 2, "season closed", "Season ended December 1. Leave the ground alone."]
 ];
 function phase(at) {
-  const p = phaseByDate(PHASES3, at);
+  const p = phaseByDate(PHASES4, at);
   const s = seasonStatus(at);
   return { ...p, notes: `${s.text}. ${p.notes}` };
 }
@@ -30533,7 +30722,7 @@ PRESSURE AND RULES
 - Hogs learn fast. Pressure pushes a sounder fully nocturnal or off the property in days; shooting one pig from a sounder educates the rest. [vercauteren20]
 - They are an invasive species. Many states allow year-round hunting, night hunting or landowner removal with few limits; some states and public lands restrict or prohibit sport hunting so sounders don't scatter and spread. Check the rules where you are. [vercauteren20]
 `.trim();
-var PHASES4 = [
+var PHASES5 = [
   [0, 1, "winter", "Cool weather: hogs move more in daylight, especially afternoons. Hard mast and crop stubble draw them. Wallows matter less; sheltered thick bedding matters more."],
   [2, 1, "spring", "Green-up and fresh rooting in moist bottoms. Many sows farrow now (though pigs breed all year). Warming days start pushing movement later."],
   [4, 15, "summer heat", "Heat makes hogs nocturnal. They bed in wet, shaded thickets close to water and wallows and come out after dark to crops. Hunt water and wallows at last light, or at night where legal."],
@@ -30565,7 +30754,7 @@ var hog = {
   words: { bedding: "bed", feeding: "root and feed", travel: "travel through" },
   knowledge: HOG_KNOWLEDGE,
   sources: HOG_SOURCES,
-  phase: (at) => phaseByDate(PHASES4, at),
+  phase: (at) => phaseByDate(PHASES5, at),
   scores: hogScores
 };
 
@@ -30598,7 +30787,7 @@ SEASONS AND MIGRATION
 - On winter range they are stressed and avoid human disturbance; activity such as drilling and traffic pushes them off otherwise good ground. [sawyer09]
 - The rut comes late: mid-November through December in most of the West, peaking around late November to early December. Bucks travel widely between doe groups and are most visible then. [wallmo81] [heffelfinger06]
 `.trim();
-var PHASES5 = [
+var PHASES6 = [
   [0, 1, "winter range", "Deer are on low winter range, stressed and conserving energy. South faces and wind-swept slopes with browse showing through the snow. Leave them be; scout sheds and trails."],
   [3, 1, "spring", "Deer follow the green-up back to summer range. Does fawn in June in good cover with forbs and water close by."],
   [6, 1, "summer", "Bucks in velvet bed high in basins and timbered benches and feed on open slopes at first and last light. Glass from far off."],
@@ -30635,7 +30824,7 @@ var muleDeer = {
   words: { bedding: "bed", feeding: "feed", travel: "travel through" },
   knowledge: MULE_DEER_KNOWLEDGE,
   sources: MULE_DEER_SOURCES,
-  phase: (at) => phaseByDate(PHASES5, at),
+  phase: (at) => phaseByDate(PHASES6, at),
   scores: muleDeerScores
 };
 
@@ -30671,7 +30860,7 @@ HUNTING THE GROUND
 SEASON AND BREEDING
 - Gray and fox squirrels typically breed twice a year, in mid to late winter and again in early summer, so winter chases and summer litters shape what you see. The season runs from late summer into late winter in Kentucky; check the hunting guide for the dates and limits that apply on your ground. [koprowski94g] [koprowski94f]
 `.trim();
-var PHASES6 = [
+var PHASES7 = [
   [0, 1, "winter: breeding chases", "Cold-weather squirrels sit in cavities on the coldest, windiest days and feed in the warm middle of the day. Mid to late winter brings breeding chases through the woods. Dig-and-scratch sign shows where they are retrieving buried nuts."],
   [3, 1, "closed: spring and summer", "Spring and early summer is nesting and litter time. Good for scouting den trees and mast trees, not for hunting."],
   [7, 15, "early season: hickory cutting", "Hickories are cutting. Squirrels feed at first light in the hickories and the first oaks to drop. Early-season mornings are hot and short; be in place at dawn."],
@@ -30705,7 +30894,7 @@ var squirrel = {
   words: { bedding: "den", feeding: "feed", travel: "travel" },
   knowledge: SQUIRREL_KNOWLEDGE,
   sources: SQUIRREL_SOURCES,
-  phase: (at) => phaseByDate(PHASES6, at),
+  phase: (at) => phaseByDate(PHASES7, at),
   scores: squirrelScores
 };
 
@@ -30738,7 +30927,7 @@ FALL
 HISTORY
 - Turkeys were nearly wiped out across much of their range by the early 1900s from habitat loss and market hunting and came back through restoration and trap-and-transfer. Nearly every bird a hunter sees today is the result of that work. [schorger66] [dickson92]
 `.trim();
-var PHASES7 = [
+var PHASES8 = [
   [0, 1, "winter flocks", "Birds are in big winter flocks near reliable food: fields, oak flats, south-facing slopes that melt off first. They roost in the same sheltered timber night after night."],
   [2, 1, "flock break-up", "Winter flocks are breaking up; gobblers start to strut and gobble on warm mornings. Good time to find roosts and strut zones."],
   [3, 1, "spring: henned up", "Breeding is on. Gobblers fly down to hens and follow them; they gobble on the limb but come to a call reluctantly. Be patient, call softly, and set up where the hens want to go."],
@@ -30772,172 +30961,8 @@ var turkey = {
   words: { bedding: "roost", feeding: "feed and strut", travel: "travel" },
   knowledge: TURKEY_KNOWLEDGE,
   sources: TURKEY_SOURCES,
-  phase: (at) => phaseByDate(PHASES7, at),
+  phase: (at) => phaseByDate(PHASES8, at),
   scores: turkeyScores
-};
-
-// src/esau/species/whitetail.ts
-var WHITETAIL_SOURCES = {
-  halls84: "Halls, L.K. (ed.) 1984. White-tailed Deer: Ecology and Management. Stackpole Books / Wildlife Management Institute. (Marchinton & Hirth, ch. 6, Behavior.)",
-  hewitt11: "Hewitt, D.G. (ed.) 2011. Biology and Management of White-tailed Deer. CRC Press.",
-  beier90: "Beier, P. & McCullough, D.R. 1990. Factors influencing white-tailed deer activity patterns and habitat use. Wildlife Monographs 109.",
-  kile77: "Kile, T.L. & Marchinton, R.L. 1977. White-tailed deer rubs and scrapes: spatial, temporal and physical characteristics and social role. American Midland Naturalist 97:257-266.",
-  kilgo98: "Kilgo, J.C., Labisky, R.F. & Fritzen, D.E. 1998. Influences of hunting on the behavior of white-tailed deer. Conservation Biology 12:1359-1364.",
-  karns11: "Karns, G.R., Lancia, R.A., DePerno, C.S. & Conner, M.C. 2011. Investigation of adult male white-tailed deer excursions outside their home range. Southeastern Naturalist 10:39-52.",
-  ozoga: "Ozoga, J.J. Whitetail Autumn (1994), Whitetail Winter (1995), Whitetail Spring (1996). Willow Creek Press.",
-  atkeson88: "Atkeson, T.D., Marchinton, R.L. & Miller, K.V. 1988. Vocalizations of white-tailed deer. American Midland Naturalist 120:194-200.",
-  webb10: "Webb, S.L., Gee, K.L., Strickland, B.K., Demarais, S. & DeYoung, R.W. 2010. Measuring fine-scale white-tailed deer movements and environmental influences using GPS collars. International Journal of Ecology, article 459610.",
-  goethlich19: "Goethlich, J. 2019. Effects of abiotic factors on white-tailed deer activity in South Carolina. MS thesis, Auburn University.",
-  karns08: "Karns, G.R. 2008. Impact of hunting pressure on adult male white-tailed deer behavior. MS thesis, North Carolina State University (Chesapeake Farms, Maryland).",
-  msu20: "Demarais, S. & Castle, L. (Mississippi State University Deer Lab). 2020. Research sheds light on best times to hunt bucks. MSU Extension, 19 Nov 2020 (GPS collars on 40+ bucks, Mississippi).",
-  mooney1900: "Mooney, J. 1900. Myths of the Cherokee. 19th Annual Report, Bureau of American Ethnology. (Awi Usdi, the Little Deer.)",
-  abrams08: "Abrams, M.D. & Nowacki, G.J. 2008. Native Americans as active and passive promoters of mast and fruit trees in the eastern USA. The Holocene 18:1123-1137.",
-  worthington04: "Worthington, B. 2004. Bowhunting Trophy Whitetails: An Advanced Approach to Taking Mature Bucks. (Bledsoe County, Tennessee bowhunter; also his Mission Whitetail podcast and woodsmanship course.) Esau knows it through public excerpts, interview summaries and reader reports, not the full text.",
-  lit: "Hunting literature: decades of field writing on mature-buck bedding, wind and access (e.g. the bedding-area and saddle work common to modern whitetail hunting books and magazines). Field wisdom, not peer-reviewed; Esau says so when it matters."
-};
-var WHITETAIL_KNOWLEDGE = `
-WHITETAIL DEER (Odocoileus virginianus) \u2014 what Esau knows
-
-DAILY RHYTHM
-- Deer are crepuscular: movement peaks around sunrise and sunset, with a smaller midday stir and night feeding. [beier90] [hewitt11]
-- Typical day outside the rut: feed at night and into first light, move back toward cover at dawn, bed by mid-morning, get up to stretch and browse near the bed around midday, start drifting toward food in the last two hours of light. [halls84]
-- Heat, wind over about 15-20 mph, and heavy daytime pressure all push movement later and shorter. Hard rain shuts it down; deer often move right after a front passes. [beier90] [lit]
-
-BEDDING
-- Deer bed in security cover: thick regrowth, cutover, cedar or pine thickets, CRP/old-field, cattail edges, laurel and briar on a slope. Does and fawns bed in family groups, often nearer food. Mature bucks bed alone, apart from does, in the cover that is hardest to approach. [halls84] [ozoga]
-- Mature bucks favour terrain that lets them smell what is behind them and see what is in front: the leeward (downwind) side of a ridge point, a bench one-third down from the crest, the end of a finger ridge. They tend to bed with the wind at their back looking downhill. This is field wisdom from the hunting literature, widely repeated and consistent with how scent and sight work, but not a peer-reviewed rule. [lit]
-- Temperature changes the slope they choose: on cold, clear days south and southwest faces catch sun and break the wind; in heat, north and east faces, deep shade and low ground near water. Evergreen thermal cover matters most in hard winter. [ozoga] [hewitt11]
-- Beds are usually within a few hundred yards of a reliable food source outside the rut; doe groups closer, bucks farther and in rougher ground.
-
-FEEDING
-- Deer are browsers and selective feeders. Fall foods in order of draw where available: acorns (white oak drops first and is preferred over red), soybeans (green in early season, pods once dry), corn after harvest, brassicas and cereal grains (wheat, oats, rye) once frost sweetens them, alfalfa and clover, persimmon, apple, honeysuckle and greenbrier browse. [halls84] [hewitt11]
-- A hard acorn crop pulls deer off the fields and into the timber; a mast failure pushes them hard onto ag and food plots. Ask or infer which year it is before betting on a field.
-- Fresh cutover and burned ground produce browse within a year or two and draw deer for years. Eastern nations burned the woods for exactly this: to open the understory and favour oaks, chestnut and fruit trees, and the deer came. [abrams08]
-
-TRAVEL
-- Deer take the easiest route that keeps them safe: saddles and low gaps in a ridge, benches on a sidehill, the heads and edges of draws, inside corners of field edges, creek crossings with firm banks, and fence gaps. Funnels where cover pinches between open ground or water concentrate movement. [lit] [halls84]
-- Does trail bed-to-feed on predictable, well-worn runs. Mature bucks parallel those runs on the downwind side, often just inside cover, to scent-check them. [lit]
-- Deer move with the wind in their face or quartering when they can, and check thermals off low ground in the evening.
-
-THE RUT
-- Rubs and scrapes are signposts. Rubs line travel routes and cluster near bedding; scrapes concentrate along edges, old logging roads and under licking branches, and peak in the two or three weeks before peak breeding. Scrape activity drops off during peak breeding. [kile77]
-- Phases (dates shift with region and latitude): pre-rut (bucks rubbing, scraping, sparring, still on a loose pattern); seeking and chasing (bucks cover ground in daylight, cruise downwind of doe bedding, check doe groups); breeding or lockdown (a buck tends one doe for a day or two, often in odd, small cover; sightings drop); post-rut (bucks worn down, back on food, cautious); a smaller second rut about 28 days after peak when unbred does and doe fawns cycle. [halls84] [ozoga]
-- During the rut mature bucks take excursions outside their normal home range, sometimes for a day and miles away; a big buck can show up anywhere. [karns11]
-- Peak breeding varies a great deal: mid-November across most of the North and Midwest, but anywhere from October to January in the South. State agency breeding-date data beats any rule of thumb.
-
-SCENT, WIND AND PRESSURE
-- A deer's nose is its first line of defence. Anything downwind of the hunter for a few hundred yards will likely smell him; a deer that winds a hunter at close range blows, stomps or slips out and often avoids that spot for days. [halls84]
-- Thermals: after sunrise, as slopes warm, air drifts uphill; in the evening and at night cooling air sinks and drains down slopes and draws, pooling in bottoms. On calm days thermals can matter more than the forecast wind. A shaded north face can stay in down-drift while a sunny south face is rising. Thermals switch around an hour or two after sunrise and an hour or so before sunset.
-- Hunting pressure pushes deer into thicker cover, steeper ground and more night movement, and changes it fast: research on hunted versus unhunted deer found they shifted into denser cover and became more nocturnal once the guns came out. [kilgo98]
-- Access is half the hunt. The best stand is worthless if the walk in blows the bedding area or crosses the food deer will be on.
-
-WEATHER, PRESSURE, MOON AND CALLS \u2014 what the research says, and how far to trust it
-- Time of day beats weather. In a South Carolina GPS-collar study, deer were on their feet about 78% of evening hours, 65% of mornings, 62% of nights and 26% of daylight hours, and the effects of weather, pressure and moon were "typically less pronounced" than that daily cycle, mostly showing up outside the peak hours. [goethlich19]
-- Temperature: activity is highest at moderate temperatures and falls as snow deepens [beier90]. In South Carolina, daytime activity of bucks fell as it warmed in the breeding season and rose as it dropped below about 10 \xB0C in the post-breeding season. Evening activity peaked around 15 to 21 \xB0C. [goethlich19]
-- Barometric pressure: the best predictor in that study was the change over the past four hours, not the reading itself, and its effects came and went with the season. Hunters say deer move ahead of a front and right after one; the research is mixed, so treat a falling barometer as a mild reason to be in the stand, not a promise. [goethlich19] [lit]
-- Moon: hunters say bucks move by the moon. A GPS-collar study at southern latitudes found no effect of moon phase on daily, nighttime or daytime movement, and concluded that hourly and daily weather change had little effect compared with dawn-and-dusk routine. [webb10] The app tilts its numbers a hair toward night feeding on bright nights; that is a guess, not a finding, so do not lean on it.
-- Bucks do not go fully nocturnal. In Mississippi GPS-collar work, about a third of buck movement in October and November happened in daylight, and over 40% during the rut, with bucks covering roughly 1,500 yards a day before the rut and over 2,000 in it. [msu20]
-- Hunting pressure: heavy pressure pushes deer to thicker cover and more night movement [kilgo98], but at one lightly hunted Maryland farm, two weeks of hunting did not measurably change adult bucks' behavior; the drop in daytime movement there came from the post-breeding season. Pressure matters when it is heavy and constant. [karns08]
-- Calls (Atkeson, Marchinton and Miller 1988): a grunt is brief (about 0.1 to 0.4 s) and low, used by both sexes and mostly by dominant deer to displace a subordinate. A bleat is moderate in pitch and tonal, a fawn's call for a doe that brings her to look, and it carries about 100 yards. A snort is an alarm. The grunt-snort-wheeze, a grunt, three snorts and a wheeze lasting up to about 3 seconds, is the most intense threat call, given between bucks in the breeding season. A hunter's snort-wheeze can pull a buck in or send a smaller one off; a lone snort will spook deer. Do not overcall: calling is a tool for the right moment, not the plan. [atkeson88] [lit]
-
-BOBBY WORTHINGTON'S WAY \u2014 what Esau borrows from a Tennessee bowhunter [worthington04]
-Esau knows this second-hand, from public excerpts and interview notes, not the whole book. Say "Worthington's line is..." when it comes up, never as scripture, and drop it if the ground says otherwise.
-- Woodsmanship is the equalizer. Reading sign, wind and ground beats gear and acreage. Big woods are not managed farmland and need their own plan.
-- Stand placement is where most mature-buck hunts are lost. Pick the exact tree for the wind you will have, not the spot that looks good on a map.
-- Each stand gets its own wind. Some sites are only hunted on certain wind directions, such as one that works on a north to northwest wind because the scent blows over a steep ridge side, away from where deer travel.
-- The inside corner, where a field edge juts back into the woods, doubles the odds that a cruising buck passes you, because he can check the whole edge and the corner at once. Common practice, not his words: sit 10 to 20 yards back from the corner on a wind that carries your scent out over the field.
-- In the rut, hunt funnels: saddles, ridge connections, woodlot links, narrow strips between bedding. Mature bucks on the prowl tend to skip the well-worn doe trails and cruise just off them. The exception is where a ridge or woodlot link leaves them one way to go.
-- Cold snaps lift daytime movement. Sit the first cold front, all day when it counts.
-- Trail and cover work helps a stand: nudge where deer walk with brush and cut lanes, and improve the cover around the tree so you are not skylined. A mock scrape is a tool that draws a buck to look, so use scent sparingly. One drag line or a single scrape is more believable than a doused woods (general rut advice).
-For Quinn's ground: ~200 acres in Kentucky is a small place to hunt a mature buck. Worthington's lessons fit it: fewer stands, one per wind, access from downwind, and keep out of the beds. A bow, crossbow or pellet gun all want the same short shot, so set up inside 25 yards of where the deer must pass.
-
-RESPECT
-- Cherokee tradition tells of Awi Usdi, the Little Deer, chief of the deer, who comes to the blood of every deer killed and asks whether the hunter asked pardon. A hunter who killed with respect was forgiven; one who did not was punished. The lesson Esau carries: take what you need, make the shot count, waste nothing. [mooney1900]
-`.trim();
-function defaultRutPeak(year, lat) {
-  if (lat >= 35) return { date: new Date(Date.UTC(year, 10, 14)), confident: true };
-  return { date: new Date(Date.UTC(year, 11, 1)), confident: false };
-}
-var DAY2 = 864e5;
-function whitetailPhase(at, lat, rutPeak) {
-  const month = at.getUTCMonth();
-  if (month >= 1 && month <= 6) {
-    const id2 = month <= 2 ? "late winter" : month <= 4 ? "spring and fawning" : "summer";
-    return { id: id2, notes: OFF_SEASON[id2], rutPeakConfident: true };
-  }
-  let peak = rutPeak;
-  let confident = true;
-  if (!peak) {
-    const seasonYear = month === 0 ? at.getUTCFullYear() - 1 : at.getUTCFullYear();
-    const guess = defaultRutPeak(seasonYear, lat);
-    peak = guess.date;
-    confident = guess.confident;
-  }
-  const d = (at.getTime() - peak.getTime()) / DAY2;
-  const id = d < -75 ? "summer" : d < -35 ? "early season" : d < -20 ? "october lull" : d < -8 ? "pre-rut" : d < -2 ? "seeking and chasing" : d < 8 ? "peak breeding" : d < 21 ? "post-rut" : d < 35 ? "second rut" : "late season";
-  return { id, notes: PHASES8[id] ?? OFF_SEASON[id], rutPeakConfident: confident, daysFromRutPeak: Math.round(d) };
-}
-var PHASES8 = {
-  "early season": "Deer are still on a summer bed-to-feed pattern and fairly predictable. Bachelor groups of bucks are breaking up. Hunt the food in the evening and the edge of cover near it; acorns start dropping and white oaks pull deer into the timber.",
-  "october lull": "Movement seems to drop: pressure has started, acorns let deer feed without leaving cover, and warm days push activity to night. Deer are still there. Hunt close to bedding on a good wind, and hunt the cold fronts.",
-  "pre-rut": "Rubs and scrapes ramp up and mature bucks start moving more in daylight. Hunt scrape lines, rub lines and the transition between bedding and food. Cold mornings after a front are the days.",
-  "seeking and chasing": "Bucks are cruising for the first hot does, often mid-day, downwind of doe bedding. Saddles, benches and funnels between doe bedding areas are where you want to be. Sit long.",
-  "peak breeding": "Bucks are locked with does in small pockets of cover; sightings can drop and the action is unpredictable. Stay with doe groups and funnels; an all-day sit beats moving around. Bucks move far and odd.",
-  "post-rut": "Bucks are worn down and go back to food and thick cover. They are wary and move late. Hunt the best food near secure bedding, especially in the evening, on cold days.",
-  "second rut": "Unbred does and some doe fawns come into heat. Activity spikes briefly around the doe groups and food sources.",
-  "late season": "Food and warmth rule. Deer bed on sunny south faces and in thermal cover and feed hard on whatever is left: standing corn or beans, brassicas, browse. Cold, clear afternoons after a front are when they move in daylight."
-};
-var OFF_SEASON = {
-  "late winter": "Season is over in most places. Deer conserve energy in thermal cover near food. Good time to walk the ground: trails and beds show in the snow, and bucks are shedding antlers.",
-  "spring and fawning": "Does fawn in May and June in thick, grassy cover and stay tight. Bucks are growing antlers. Scout last fall's sign while the woods are open, then stay out of the bedding.",
-  summer: "Bachelor groups of bucks feed in the open in the evenings. Good time to glass fields and plan stand sites and access routes before the leaves and the pressure come."
-};
-function whitetailScores(spot, cond, phase2) {
-  const clamp2 = (x) => Math.max(0, Math.min(1, x));
-  const cold = cond.tempF < 48;
-  const aspect = spot.aspectDeg;
-  const northness2 = aspect === null ? 0 : Math.cos(aspect * Math.PI / 180);
-  let bed = 0.08;
-  bed += cold ? -northness2 * 0.18 + 0.16 : northness2 * 0.22 + 0.08;
-  if (spot.cover.woody) bed += 0.26;
-  else if (spot.cover.code === 52) bed += 0.16;
-  else if (spot.crop || spot.cover.code === 82 || spot.cover.code === 21 || spot.cover.code >= 22 && spot.cover.code <= 24) bed -= 0.18;
-  if (spot.cover.code === 11) bed -= 0.4;
-  bed += spot.canopy * 0.12;
-  if (spot.slopeDeg >= 6 && spot.slopeDeg <= 24) bed += 0.1 - Math.abs(spot.slopeDeg - 14) * 6e-3;
-  if (spot.slopeDeg > 32) bed -= 0.28;
-  if (["bench", "point"].includes(spot.landform)) bed += 0.14;
-  if (spot.landform === "creek bottom" && !cold) bed += 0.04;
-  const food = spot.nearestFoodYd;
-  if (food !== null) bed += food < 50 ? 0.04 : food < 140 ? 0.12 : food < 380 ? 0.22 : food < 700 ? 0.1 : 0;
-  let feed = 0;
-  if (spot.crop) feed = 0.75;
-  else if (spot.cover.code === 82) feed = 0.65;
-  else if (spot.cover.code === 81 || spot.cover.code === 71) feed = 0.35;
-  else if (spot.cover.code === 52) feed = 0.45;
-  else if (spot.cover.woody) feed = 0.25;
-  if (spot.nearestEdgeYd !== null && spot.nearestEdgeYd < 60) feed += 0.1;
-  let travel = 0.15;
-  if (spot.landform === "saddle") travel += 0.45;
-  if (spot.landform === "bench") travel += 0.3;
-  if (spot.landform === "draw") travel += 0.2;
-  if (spot.nearestEdgeYd !== null && spot.nearestEdgeYd < 50) travel += 0.2;
-  if (spot.slopeDeg > 30) travel -= 0.25;
-  if (spot.cover.woody && spot.nearestFoodYd !== null && spot.nearestFoodYd < 300) travel += 0.1;
-  if (["pre-rut", "seeking and chasing", "peak breeding"].includes(phase2.id) && ["saddle", "bench", "point"].includes(spot.landform))
-    travel += 0.1;
-  return { bedding: clamp2(bed), feeding: clamp2(feed), travel: clamp2(travel) };
-}
-var whitetail = {
-  id: "whitetail",
-  name: "whitetail deer",
-  ready: true,
-  nose: true,
-  words: { bedding: "bed", feeding: "feed", travel: "walk through" },
-  knowledge: WHITETAIL_KNOWLEDGE,
-  sources: WHITETAIL_SOURCES,
-  phase: whitetailPhase,
-  scores: whitetailScores
 };
 
 // src/esau/species/index.ts
@@ -34297,17 +34322,17 @@ function cloneIssues(issues) {
   return issues.map((iss) => iss.path ? { ...iss, path: iss.path.slice() } : { ...iss });
 }
 var recursive = /* @__PURE__ */ new WeakMap();
-var NONE = 0;
+var NONE2 = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
 function isRecursive(inst, stack, resolve2) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
-    return cached2 ? PROVEN : NONE;
+    return cached2 ? PROVEN : NONE2;
   if (stack.has(inst))
     return PROVEN;
   stack.add(inst);
-  let result = NONE;
+  let result = NONE2;
   const check = (child) => {
     if (result !== PROVEN && child?._zod) {
       const answer = isRecursive(child, stack, resolve2);
@@ -34316,12 +34341,12 @@ function isRecursive(inst, stack, resolve2) {
     }
   };
   const shape = (sh, spread) => {
-    let answer = NONE;
+    let answer = NONE2;
     for (const key of Reflect.ownKeys(sh)) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve2) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve2) : NONE2;
       if (child > answer)
         answer = child;
     }
@@ -34482,7 +34507,7 @@ var memo = {
       const wrapped = (payload, ctx) => {
         if (isRecursiveInst === void 0) {
           const walked = isRecursive(inst, /* @__PURE__ */ new Set(), false);
-          if (walked === NONE) {
+          if (walked === NONE2) {
             inst._zod.parse = base;
             if (inst._zod.run === wrapped)
               inst._zod.run = base;
