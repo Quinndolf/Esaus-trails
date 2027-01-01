@@ -119,3 +119,6 @@ button.sit-marker { padding: 0; cursor: pointer; }
 .chip-row { display: flex; gap: 4px; flex-wrap: wrap; }
 .chip-row .chip-item { flex: 1 1 auto; text-align: center; }
 .journal-subhead { margin: 16px 0 0; font-size: 14px; opacity: 0.7; }
+.hunt-btn { position: absolute; left: 12px; bottom: calc(var(--safe-b) + 224px); height: 36px; padding: 0 14px; border-radius: 18px; font-weight: 600; font-size: 13px; z-index: 4; }
+.hunt-btn.is-on { background: #7c4dff; color: #fff; }
+.hunt-btn:disabled { opacity: 0.6; }
