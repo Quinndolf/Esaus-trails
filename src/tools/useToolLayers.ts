@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { segmentsOf } from './hunt';
 import maplibregl, { type GeoJSONSource, type Map as MLMap, type MapMouseEvent } from 'maplibre-gl';
 import type { LngLat } from '../map/geo';
 import { usePhotoPins } from '../photos/store';
@@ -51,13 +52,13 @@ export function useToolLayers(map: MLMap | null) {
 
   useEffect(() => {
     const src = map?.getSource('tools-tracks') as GeoJSONSource | undefined;
-    src?.setData(fc(tracks.map((t) => line(t.points.map((p) => p.lngLat), { id: t.id }))));
+    src?.setData(fc(tracks.flatMap((t) => segmentsOf(t.points).filter((seg) => seg.length > 1).map((seg) => line(seg, { id: t.id })))));
   }, [map, tracks]);
 
   useEffect(() => {
     const src = map?.getSource('tools-live') as GeoJSONSource | undefined;
-    const pts = recording?.points.map((p) => p.lngLat) ?? [];
-    src?.setData(pts.length > 1 ? fc([line(pts)]) : EMPTY);
+    const segs = recording ? segmentsOf(recording.points).filter((seg) => seg.length > 1) : [];
+    src?.setData(segs.length ? fc(segs.map((seg) => line(seg))) : EMPTY);
   }, [map, recording]);
 
   useEffect(() => {
