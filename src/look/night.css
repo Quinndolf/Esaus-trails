@@ -1,0 +1,14 @@
+/* Look: Night Vision. Same dark surfaces as Glass but near-solid, with a green glow, for use before dawn. */
+:root[data-look='night'] {
+  --glass: rgba(10, 18, 14, 0.9);
+  --glass-strong: #0a120e;
+  --glass-line: #2b4335;
+  --glass-blur: none;
+  --look-accent: #46e08a;
+  --bg: #0a120e;
+}
+:root[data-look='night'] .sheet .primary-btn, :root[data-look='night'] .sheet .segmented button.is-active,
+:root[data-look='night'] .sheet .mark-chip.is-active { background: var(--look-accent); color: #062414; }
+:root[data-look='night'] .chip-item.is-active { background: rgba(70, 224, 138, 0.18); }
+:root[data-look='night'] .thermal-toggle.is-on { color: #062414; }
+:root[data-look='night'] .sheet .basemap-card.is-active { background: rgba(70, 224, 138, 0.14); }
