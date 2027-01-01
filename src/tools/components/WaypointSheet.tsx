@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { signFits } from '../../esau/species';
 import { useEsau } from '../../esau/ui/store';
 import { metersToFeet } from '../../map/geo';
+import { PhotoDetailsCard } from '../../photos/PhotoDetailsCard';
 import { usePhotoUrl } from '../../photos/usePhotoUrl';
 import { BottomSheet } from '../../ui/BottomSheet';
 import { ICON_COLORS, ICON_LABELS, iconSvg } from '../icons';
@@ -97,6 +98,10 @@ function Editor({ wp }: { wp: Waypoint }) {
           {photoError}
         </p>
       )}
+
+      {wp.photoIds.map((id, i) => (
+        <PhotoDetailsCard key={id} photoId={id} marker={wp.position} index={i} />
+      ))}
 
       <dl className="wp-meta">
         <dt>Location</dt>

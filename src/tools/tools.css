@@ -54,3 +54,5 @@
 .wp-list-icon { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--panel-2); display: grid; place-items: center; }
 .wp-list-icon svg { stroke: var(--wp-color); }
 textarea.text-input { resize: vertical; font: inherit; }
+.wp-photo-details { margin: 10px 0; }
+.wp-photo-details .wp-detail-row { display: contents; }
