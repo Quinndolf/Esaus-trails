@@ -7,6 +7,7 @@ import { useTools } from '../tools/store';
 import { BottomSheet } from '../ui/BottomSheet';
 import { TrashIcon } from '../ui/icons';
 import { buildMarks, countByKind, filterMarks, type MarkFilter, type MarkItem } from './model';
+import { SightingsSection } from '../sightings/SightingsSection';
 import { buildExport, exportToFile, shareFile } from './exportMarks';
 import { useUndoDeletes } from './undo';
 import './marks.css';
@@ -168,6 +169,7 @@ export function MarksSheet({ open, onClose, map }: { open: boolean; onClose: () 
         ))}
       </ul>
       {!shown.length && <p className="hint">{all.length ? 'Nothing matches.' : 'Marks, photos, tracks and shapes you make will show up here.'}</p>}
+      <SightingsSection map={map} />
       <div className="mark-share" data-testid="mark-share">
         {shareState === 'ready' && file ? (
           <button className="primary-btn" onClick={send} data-testid="mark-send-btn">
