@@ -13,3 +13,5 @@
 .undo-toast .link-btn { color: #7ec8ff; padding: 0; }
 .wp-marker.is-dragging, .photo-pin-marker.is-dragging { transform-origin: bottom; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .45)); opacity: .85; }
 .wp-marker, .photo-pin-marker { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+
+.mark-share { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 4px; align-items: stretch; }

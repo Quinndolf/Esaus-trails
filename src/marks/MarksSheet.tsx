@@ -7,6 +7,7 @@ import { useTools } from '../tools/store';
 import { BottomSheet } from '../ui/BottomSheet';
 import { TrashIcon } from '../ui/icons';
 import { buildMarks, countByKind, filterMarks, type MarkFilter, type MarkItem } from './model';
+import { buildExport, exportToFile, shareFile } from './exportMarks';
 import { useUndoDeletes } from './undo';
 import './marks.css';
 
@@ -119,6 +120,30 @@ export function MarksSheet({ open, onClose, map }: { open: boolean; onClose: () 
   const counts = countByKind(all);
   const shown = filterMarks(all, filter, query);
 
+  const [withPhotos, setWithPhotos] = useState(true);
+  const [shareState, setShareState] = useState<'idle' | 'working' | 'ready' | 'shared' | 'saved' | 'error'>('idle');
+  const [file, setFile] = useState<File | null>(null);
+  const total = waypoints.length + pins.length + tracks.length + shapes.length;
+
+  /** Step 1: pack everything into one file (slow when photos are included). */
+  const pack = async () => {
+    setShareState('working');
+    try {
+      const data = await buildExport({ waypoints, pins, tracks, shapes }, { photos: withPhotos });
+      setFile(exportToFile(data));
+      setShareState('ready');
+    } catch {
+      setShareState('error');
+    }
+  };
+
+  /** Step 2: a fresh tap opens the share sheet. Nothing is sent until the hunter picks where. */
+  const send = async () => {
+    if (!file) return;
+    const r = await shareFile(file);
+    if (r !== 'cancelled') setShareState(r);
+  };
+
   const jump = (m: MarkItem) => {
     fitTo(map, m.points);
     onClose();
@@ -143,9 +168,26 @@ export function MarksSheet({ open, onClose, map }: { open: boolean; onClose: () 
         ))}
       </ul>
       {!shown.length && <p className="hint">{all.length ? 'Nothing matches.' : 'Marks, photos, tracks and shapes you make will show up here.'}</p>}
+      <div className="mark-share" data-testid="mark-share">
+        {shareState === 'ready' && file ? (
+          <button className="primary-btn" onClick={send} data-testid="mark-send-btn">
+            Send file ({(file.size / 1024 / 1024).toFixed(1)} MB)
+          </button>
+        ) : (
+          <button className="primary-btn" disabled={!total || shareState === 'working'} onClick={pack} data-testid="mark-share-btn">
+            {shareState === 'working' ? 'Packing…' : 'Share my marks'}
+          </button>
+        )}
+        <label className="hint">
+          <input type="checkbox" checked={withPhotos} onChange={(e) => { setWithPhotos(e.target.checked); setFile(null); setShareState('idle'); }} /> Include photos (small copies)
+        </label>
+        {shareState === 'shared' && <p className="hint">Shared.</p>}
+        {shareState === 'saved' && <p className="hint">Saved as a file in your downloads. Send it from there.</p>}
+        {shareState === 'error' && <p className="hint">Couldn't pack the file. Try again, or turn photos off.</p>}
+      </div>
       <p className="hint">
         Tap a row to jump to it on the map. Swipe left to delete (you get 5 seconds to undo). On the map, press and hold a marker, then drag it to fix its spot.
-        Everything stays on this phone.
+        Everything stays on this phone until you tap Share my marks.
       </p>
     </BottomSheet>
   );
