@@ -14374,6 +14374,35 @@ async function read(b, f) {
   }
 }
 
+// server/ground/cropHistory.ts
+var NAMES = { 1: "corn", 4: "sorghum", 5: "soybeans", 24: "winter wheat", 36: "alfalfa", 37: "hay", 61: "fallow", 176: "pasture" };
+function cropHistoryLine(years) {
+  const parts = [];
+  for (const { year, cells } of [...years].sort((a, b) => b.year - a.year)) {
+    if (!cells.length) continue;
+    const counts = /* @__PURE__ */ new Map();
+    for (const c of cells) if (NAMES[c]) counts.set(c, (counts.get(c) ?? 0) + 1);
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+    if (top.length) parts.push(`${year}: ${top.map(([c, n]) => `${NAMES[c]} ${Math.round(100 * n / cells.length)}%`).join(", ")}`);
+  }
+  if (!parts.length) return null;
+  const sorted = [...years].sort((a, b) => b.year - a.year);
+  const share = (y, code) => y && y.cells.length ? y.cells.filter((c) => c === code).length / y.cells.length : 0;
+  let rotate = "";
+  if (share(sorted[0], 1) >= 0.1) rotate = " Crop rotation: corn from last year usually goes to soybeans this year, so the food moves to a different field.";
+  else if (share(sorted[0], 5) >= 0.1) rotate = " Crop rotation: soybeans from last year usually go to corn this year, so the food moves to a different field.";
+  return `Crop history (USDA CDL, by year): ${parts.join("; ")}.${rotate}`;
+}
+async function fetchCropHistoryNote(b, get = (box, year) => fetchCrops(box, fetch, 16, 16, year), thisYear = (/* @__PURE__ */ new Date()).getFullYear()) {
+  const years = [thisYear - 1, thisYear - 2, thisYear - 3];
+  const got = await Promise.all(
+    years.map(
+      (year) => Promise.race([get(b, year), new Promise((_, rej) => setTimeout(() => rej(new Error("slow")), 6e3))]).then((cells) => ({ year, cells })).catch(() => null)
+    )
+  );
+  return cropHistoryLine(got.filter((y) => y !== null));
+}
+
 // server/ground/climate.ts
 var HEAVY_MM = 25.4;
 var YEARS = 5;
@@ -14688,7 +14717,7 @@ async function buildTerrain(b, cols, rows, f, retryDelayMs) {
   let demNote = "Elevation: Copernicus 90 m DEM via Open-Meteo, so small benches and creek banks can be smoothed out.";
   let cacheable = true;
   let retryLater = false;
-  const [elevationM, cover, crop, greenness, soilNote, satNote, climateNote] = await Promise.all([
+  const [elevationM, cover, crop, greenness, soilNote, satNote, cropHistNote, climateNote] = await Promise.all([
     fetchElevationWithSource(b, f, cols, rows, { retryDelayMs }).then((r) => {
       if (r.retryLater) retryLater = true;
       if (r.source === "3dep") demNote = "Elevation: USGS 3DEP, about 10 m, so benches, saddles and draws show.";
@@ -14713,10 +14742,12 @@ async function buildTerrain(b, cols, rows, f, retryDelayMs) {
     }),
     fetchSoilNote(b, f),
     fetchRecentNdviNote(b, f),
+    fetchCropHistoryNote(b, (box, year) => fetchCrops(box, f, 16, 16, year)),
     fetchClimateNote(b, f)
   ]);
   if (soilNote) notes.push(soilNote);
   if (satNote) notes.push(satNote);
+  if (cropHistNote) notes.push(cropHistNote);
   if (climateNote) notes.push(climateNote);
   return { terrain: { elevationM, cover, crop, greenness, notes: [demNote, ...notes], ...retryLater && cacheable ? { expiresAt: Date.now() + DEP_BREAKER_MS } : {} }, cacheable };
 }
