@@ -39,6 +39,7 @@ import { ToolsSheet } from './ui/ToolsSheet';
 import { AnalyzePill } from './home/AnalyzePill';
 import { RouteToggle, useRouteLine } from './home/RouteToggle';
 import { AdvisoryBanner, RangePill, useSitSpotMarkers } from './home/MapExtras';
+import { TodaysHuntCard } from './home/TodaysHuntCard';
 import { SpotWhyCard } from './home/SpotWhyCard';
 import { MapKeyButton, MapKeyCard, WhatsThisCard, useExplain } from './home/MapKey';
 import { pickExplainable } from './hour/legend';
@@ -314,6 +315,7 @@ export function App() {
       <RangePill />
       <AnalyzePill map={map} />
       <RouteToggle />
+      <TodaysHuntCard map={map} />
 
       <button className="frost-btn tools-btn" onClick={() => setSheet('tools')} aria-label="Tools">
         <ToolsIcon />
