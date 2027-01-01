@@ -5,6 +5,7 @@ import type { ConditionsModel } from '../model/conditions';
 import { conditionsForGrid } from '../model/esau';
 import { createMovementModel, type MovementModel } from '../model/movement';
 import { usePhotoPins } from '../photos/store';
+import { cachedTakenAt, warmTakenAt } from '../photos/takenAtCache';
 import { signFromMarks, signNudges } from '../sightings/model';
 import { useSightings } from '../sightings/store';
 import { useTools } from '../tools/store';
@@ -14,7 +15,7 @@ import { nearestSavedGround, saveGround } from './groundCache';
 /** The hunter's own sightings and marks, as nudges for the deer model. Read on this phone only. */
 function currentNudges() {
   try {
-    const marks = signFromMarks({ waypoints: useTools.getState().waypoints, pins: usePhotoPins.getState().pins });
+    const marks = signFromMarks({ waypoints: useTools.getState().waypoints, pins: usePhotoPins.getState().pins, photoTakenAt: cachedTakenAt });
     return signNudges([...useSightings.getState().sightings, ...marks]);
   } catch {
     return [];
@@ -127,5 +128,11 @@ const refreshMovement = () => {
   if (grid) useHour.setState({ movement: createMovementModel(grid, [], currentNudges()) });
 };
 useSightings.subscribe((s, p) => { if (s.sightings !== p.sightings) refreshMovement(); });
-useTools.subscribe((s, p) => { if (s.waypoints !== p.waypoints) refreshMovement(); });
+// Picture times are read in the background; once known, a marker's sign is dated by its picture.
+const warmPictureTimes = () => {
+  const ids = useTools.getState().waypoints.flatMap((w) => w.photoIds ?? []);
+  void warmTakenAt(ids).then((learned) => { if (learned) refreshMovement(); });
+};
+useTools.subscribe((s, p) => { if (s.waypoints !== p.waypoints) { refreshMovement(); warmPictureTimes(); } });
+warmPictureTimes();
 usePhotoPins.subscribe((s, p) => { if (s.pins !== p.pins) refreshMovement(); });

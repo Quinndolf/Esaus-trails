@@ -69,6 +69,18 @@ describe('reading your existing marks', () => {
     });
     expect(out.map((s) => s.sign).sort()).toEqual(['bumped', 'kill', 'shed']);
   });
+  it('dates a waypoint sign by when its picture was taken, falling back to the marker time', () => {
+    const taken = '2026-11-08T06:42:00.000Z';
+    const w = wp({ icon: 'bed', photoIds: ['a', 'b'] });
+    const noPhoto = wp({ icon: 'rub', photoIds: ['c'] });
+    const out = signFromMarks({
+      waypoints: [w, noPhoto],
+      pins: [],
+      photoTakenAt: (id) => (id === 'b' ? taken : id === 'a' ? '2026-11-09T06:00:00.000Z' : null),
+    });
+    expect(out.find((s) => s.sign === 'bed')!.at).toBe(Date.parse(taken));
+    expect(out.find((s) => s.sign === 'rub')!.at).toBe(Date.parse(noPhoto.createdAt));
+  });
   it('writes a plain line of what the marks show, and nothing when there are none', () => {
     const out = signFromMarks({ waypoints: [wp({ icon: 'rub' }), wp({ icon: 'rub' }), wp({ icon: 'scrape' })], pins: [] });
     expect(markLines(out)[0]).toMatch(/2 rubs/);

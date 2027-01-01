@@ -128,7 +128,7 @@ const WORD_SIGN: [RegExp, SignKind][] = [
  * Deer sign you already marked: waypoint icons (bed, food, rub, scrape, trail), photo tags, and words in notes
  * (bumped, shed, kill). Computed fresh from the marks on this phone each time; nothing is copied or uploaded.
  */
-export function signFromMarks(src: { waypoints: Waypoint[]; pins: PhotoPin[] }): Sighting[] {
+export function signFromMarks(src: { waypoints: Waypoint[]; pins: PhotoPin[]; photoTakenAt?: (photoId: string) => string | null | undefined }): Sighting[] {
   const out: Sighting[] = [];
   const add = (id: string, at: string | null, lngLat: LngLat, sign: SignKind, note: string) => {
     const t = at ? Date.parse(at) : NaN;
@@ -140,7 +140,11 @@ export function signFromMarks(src: { waypoints: Waypoint[]; pins: PhotoPin[] }):
     const icon = ICON_SIGN[w.icon];
     if (icon) signs.add(icon);
     for (const [re, k] of WORD_SIGN) if (re.test(`${w.name} ${w.notes}`)) signs.add(k);
-    for (const k of signs) add(w.id, w.createdAt, w.position, k, w.notes);
+    // The sign was there when the picture was taken, which can be well before the marker was dropped.
+    const taken = (w.photoIds ?? []).map((id) => src.photoTakenAt?.(id)).filter((t): t is string => !!t && Number.isFinite(Date.parse(t)));
+    taken.sort();
+    const when = taken[0] ?? w.createdAt;
+    for (const k of signs) add(w.id, when, w.position, k, w.notes);
   }
   for (const p of src.pins) {
     const signs = new Set<SignKind>();
