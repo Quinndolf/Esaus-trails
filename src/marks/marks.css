@@ -15,3 +15,8 @@
 .wp-marker, .photo-pin-marker { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 
 .mark-share { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 4px; align-items: stretch; }
+.sightings { margin-top: 18px; display: flex; flex-direction: column; gap: 6px; }
+.sighting-form { display: flex; flex-direction: column; gap: 8px; }
+.sighting-count { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.sighting-count .icon-btn { background: var(--panel-2); color: var(--text); font-size: 20px; }
+.sightings .area-main strong { text-transform: capitalize; }
