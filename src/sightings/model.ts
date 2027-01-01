@@ -1,4 +1,7 @@
 import { moonPhase, type Moon } from '../model/atmosphere';
+import type { PhotoPin } from '../photos/types';
+import type { LngLat } from '../map/geo';
+import type { Waypoint } from '../tools/types';
 
 /**
  * A deer (or sign) the hunter saw, logged by hand or copied from a trail cam clip. It lives only in this
@@ -21,8 +24,12 @@ export interface Sighting {
   windFromDeg: number | null;
   tempF: number | null;
   moon: Moon | null;
-  source: 'hand' | 'trailcam';
+  source: 'hand' | 'trailcam' | 'mark';
+  /** For kind 'sign': what the sign is. */
+  sign?: SignKind;
 }
+
+export type SignKind = 'bed' | 'food' | 'rub' | 'scrape' | 'trail' | 'bumped' | 'shed' | 'kill';
 
 export const MIN_FOR_INSIGHT = 5;
 const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
@@ -106,4 +113,53 @@ export function sightingInsight(list: Sighting[]): Insight {
       ]
     : [`Keep logging: ${MIN_FOR_INSIGHT - deer.length} more sighting${MIN_FOR_INSIGHT - deer.length === 1 ? '' : 's'} and I can start reading your pattern.`];
   return { enough, entries: list.length, deerSeen, byHour, topHours, topWind, hotSpots, lines };
+}
+
+const ICON_SIGN: Partial<Record<string, SignKind>> = { bed: 'bed', food: 'food', rub: 'rub', scrape: 'scrape', trail: 'trail' };
+const TAG_SIGN: Record<string, SignKind> = { bedding: 'bed', food: 'food', trail: 'trail', rub: 'rub', scrape: 'scrape' };
+const WORD_SIGN: [RegExp, SignKind][] = [
+  [/\b(bump(ed)?|spook(ed)?|jumped|busted)\b/i, 'bumped'],
+  [/\bsheds?\b/i, 'shed'],
+  [/\b(shot|killed|harvest(ed)?|tagged|my first (deer|buck|doe))\b/i, 'kill'],
+];
+
+/**
+ * Deer sign you already marked: waypoint icons (bed, food, rub, scrape, trail), photo tags, and words in notes
+ * (bumped, shed, kill). Computed fresh from the marks on this phone each time; nothing is copied or uploaded.
+ */
+export function signFromMarks(src: { waypoints: Waypoint[]; pins: PhotoPin[] }): Sighting[] {
+  const out: Sighting[] = [];
+  const add = (id: string, at: string | null, lngLat: LngLat, sign: SignKind, note: string) => {
+    const t = at ? Date.parse(at) : NaN;
+    const when = Number.isFinite(t) ? new Date(t) : new Date(0);
+    out.push({ id: `mark-${id}-${sign}`, at: when.getTime(), hour: when.getHours(), lngLat, kind: 'sign', count: 1, note: note || undefined, windFromDeg: null, tempF: null, moon: null, source: 'mark', sign });
+  };
+  for (const w of src.waypoints) {
+    const signs = new Set<SignKind>();
+    const icon = ICON_SIGN[w.icon];
+    if (icon) signs.add(icon);
+    for (const [re, k] of WORD_SIGN) if (re.test(`${w.name} ${w.notes}`)) signs.add(k);
+    for (const k of signs) add(w.id, w.createdAt, w.position, k, w.notes);
+  }
+  for (const p of src.pins) {
+    const signs = new Set<SignKind>();
+    for (const t of p.tags) { const k = TAG_SIGN[t.toLowerCase()]; if (k) signs.add(k); }
+    for (const [re, k] of WORD_SIGN) if (re.test(`${p.name} ${p.notes}`)) signs.add(k);
+    for (const k of signs) add(p.id, p.takenAt ?? p.createdAt, [p.position.lng, p.position.lat], k, p.notes);
+  }
+  return out;
+}
+
+const SIGN_WORD: Record<SignKind, [string, string]> = {
+  bed: ['bed', 'beds'], food: ['food spot', 'food spots'], rub: ['rub', 'rubs'], scrape: ['scrape', 'scrapes'],
+  trail: ['trail', 'trails'], bumped: ['place you bumped deer', 'places you bumped deer'], shed: ['shed', 'sheds'], kill: ['harvest', 'harvests'],
+};
+
+/** "Your marks show 2 rubs and 1 scrape." Empty when no sign is marked. */
+export function markLines(signs: Sighting[]): string[] {
+  const n = new Map<SignKind, number>();
+  for (const s of signs) if (s.sign) n.set(s.sign, (n.get(s.sign) ?? 0) + 1);
+  if (!n.size) return [];
+  const parts = [...n.entries()].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${c} ${SIGN_WORD[k][c === 1 ? 0 : 1]}`);
+  return [`Your marks show ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]}.`];
 }

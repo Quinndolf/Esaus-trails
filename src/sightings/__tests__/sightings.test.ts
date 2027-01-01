@@ -45,3 +45,34 @@ describe('sightingInsight', () => {
     expect(sightingInsight(list).deerSeen).toBe(MIN_FOR_INSIGHT * 3);
   });
 });
+
+import { signFromMarks, markLines } from '../model';
+import type { Waypoint } from '../../tools/types';
+import type { PhotoPin } from '../../photos/types';
+
+const wp = (over: Partial<Waypoint>): Waypoint => ({ id: 'w' + Math.random(), name: 'Mark', icon: 'x', notes: '', position: [-85.5, 37.5], altitude: null, photoIds: [], createdAt: '2026-11-10T12:00:00Z', updatedAt: '2026-11-10T12:00:00Z', ...over });
+const pin = (over: Partial<PhotoPin>): PhotoPin => ({ id: 'p' + Math.random(), photoId: 'x', name: 'Photo', notes: '', tags: [], position: { lng: -85.5, lat: 37.5 }, altitude: null, takenAt: null, heading: null, source: 'exif', createdAt: '2026-11-11T12:00:00Z', updatedAt: '2026-11-11T12:00:00Z', upload: 'off', ...over }) as unknown as PhotoPin;
+
+describe('reading your existing marks', () => {
+  it('turns deer-sign waypoint icons and photo tags into sign entries', () => {
+    const out = signFromMarks({
+      waypoints: [wp({ icon: 'rub' }), wp({ icon: 'scrape' }), wp({ icon: 'bed' }), wp({ icon: 'truck' }), wp({ icon: 'stand' })],
+      pins: [pin({ tags: ['bedding'] }), pin({ tags: ['trail', 'sign'] }), pin({ tags: [] })],
+    });
+    expect(out.map((s) => s.sign).sort()).toEqual(['bed', 'bed', 'rub', 'scrape', 'trail']);
+    for (const s of out) expect(s.kind).toBe('sign');
+  });
+  it('reads words in notes: bumped, shed, kill, saw', () => {
+    const out = signFromMarks({
+      waypoints: [wp({ notes: 'Bumped a doe here at first light' }), wp({ icon: 'flag', notes: 'found a shed' }), wp({ icon: 'flag', notes: 'Shot my first deer here' })],
+      pins: [],
+    });
+    expect(out.map((s) => s.sign).sort()).toEqual(['bumped', 'kill', 'shed']);
+  });
+  it('writes a plain line of what the marks show, and nothing when there are none', () => {
+    const out = signFromMarks({ waypoints: [wp({ icon: 'rub' }), wp({ icon: 'rub' }), wp({ icon: 'scrape' })], pins: [] });
+    expect(markLines(out)[0]).toMatch(/2 rubs/);
+    expect(markLines(out)[0]).toMatch(/1 scrape/);
+    expect(markLines([])).toEqual([]);
+  });
+});
