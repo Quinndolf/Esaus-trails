@@ -49,4 +49,12 @@ describe('huntOutlook', () => {
     expect(none.routes).toEqual([]);
     expect(none.summary).toMatch(/nothing|no /i);
   });
+
+  it('says so when the hunter\'s own marks changed the read', () => {
+    const marked = model.at(sunPosition(t, lat, lng), hour('', { tempF: 40 }), undefined, 1, t);
+    const o = huntOutlook({ ...marked, signLines: ['Your own marks changed this read: 1 of your bed or deer marks pulled bedding toward them.'] });
+    expect(o.summary).toMatch(/Your own marks changed this read/);
+    expect(huntOutlook({ ...marked, signLines: [] }).summary).not.toMatch(/Your own marks/);
+  });
 });
+

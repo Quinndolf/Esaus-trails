@@ -42,5 +42,6 @@ export function huntOutlook(h: MovementHour, within?: Bounds): HuntOutlook {
     : `${beds.length ? `Likely beds from last night: ${beds.length}. ` : 'No strong beds on this map. '}` +
       `${routes.length ? `${routes.length} likely route${routes.length > 1 ? 's' : ''} from food back to bed this morning.` : 'No clear route to bed.'}` +
       (h.line.includes('Bucks') ? ` ${h.line.split('. ').slice(-1)[0]}` : '');
-  return { beds, routes, summary };
+  const withMarks = h.signLines?.length ? `${summary} ${h.signLines.join(' ')}` : summary;
+  return { beds, routes, summary: withMarks };
 }

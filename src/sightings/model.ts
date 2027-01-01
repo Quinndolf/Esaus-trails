@@ -1,4 +1,5 @@
 import { moonPhase, type Moon } from '../model/atmosphere';
+import type { SignNudge } from '../model/movement';
 import type { PhotoPin } from '../photos/types';
 import type { LngLat } from '../map/geo';
 import type { Waypoint } from '../tools/types';
@@ -162,4 +163,24 @@ export function markLines(signs: Sighting[]): string[] {
   if (!n.size) return [];
   const parts = [...n.entries()].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${c} ${SIGN_WORD[k][c === 1 ? 0 : 1]}`);
   return [`Your marks show ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]}.`];
+}
+
+/**
+ * The marks and sightings as nudges for the movement model: bed sign, bumped deer and deer seen at midday count
+ * as bedding evidence; trail, rub and scrape sign, kills and deer seen on the move count as trail evidence.
+ * Food and shed marks are left out (the food model has its own inputs).
+ */
+export function signNudges(list: Sighting[]): SignNudge[] {
+  const out: SignNudge[] = [];
+  for (const x of list) {
+    if (x.kind === 'sign') {
+      if (x.sign === 'bed' || x.sign === 'bumped') out.push({ lngLat: x.lngLat, kind: 'bed', weight: 1 });
+      else if (x.sign === 'rub' || x.sign === 'scrape' || x.sign === 'trail') out.push({ lngLat: x.lngLat, kind: 'corridor', weight: 1 });
+      else if (x.sign === 'kill') out.push({ lngLat: x.lngLat, kind: 'corridor', weight: 0.5 });
+    } else {
+      const midday = x.hour >= 9 && x.hour <= 15;
+      out.push({ lngLat: x.lngLat, kind: midday ? 'bed' : 'corridor', weight: 0.6 });
+    }
+  }
+  return out;
 }
