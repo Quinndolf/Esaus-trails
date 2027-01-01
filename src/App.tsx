@@ -58,6 +58,7 @@ import { Tutorial } from './home/Tutorial';
 import { SearchBar } from './search/SearchBar';
 import { MarksSheet, UndoToast } from './marks/MarksSheet';
 import { useWeapon } from './home/weapon';
+import { clearProperty, readProperty, saveProperty } from './property/store';
 import './home/home.css';
 
 // Opens on the hunter's last fix; first launch falls back to central Kentucky, where the prototype started.
@@ -82,6 +83,7 @@ export function App() {
   const [sheet, setSheet] = useState<Sheet>(null);
   const [map, setMap] = useState<MLMap | null>(null);
   const [start] = useState(() => lastKnownFix());
+  const [property, setProperty] = useState(() => readProperty());
   const recording = useTools((s) => s.recording != null);
   const visible = usePageVisible();
   useWindLog(recording);
@@ -285,8 +287,8 @@ export function App() {
         fix={fix}
         heading={heading}
         mode={mode}
-        initialCenter={start?.lngLat ?? FALLBACK}
-        initialZoom={start ? 15 : 12}
+        initialCenter={property?.center ?? start?.lngLat ?? FALLBACK}
+        initialZoom={property?.zoom ?? (start ? 15 : 12)}
         onReady={setMap}
         onUserMove={onUserMove}
       />
@@ -364,6 +366,22 @@ export function App() {
         onDone={() => setExitOpen(true)}
         onJournal={() => setSheet('journal')}
         onGotOne={() => setSheet('harvest')}
+        hasProperty={property !== null}
+        onGoProperty={() => {
+          if (property && map) map.flyTo({ center: property.center, zoom: property.zoom, bearing: 0, duration: 700 });
+        }}
+        onSetProperty={() => {
+          if (!map) return;
+          const c = map.getCenter();
+          const next = { center: [c.lng, c.lat] as LngLat, zoom: Math.min(16, Math.max(14, map.getZoom())) };
+          saveProperty(next);
+          setProperty(next);
+          setNotice('Saved. The app opens on this spot from now on.');
+        }}
+        onClearProperty={() => {
+          clearProperty();
+          setProperty(null);
+        }}
       />
       <JournalSheet open={sheet === 'journal'} onClose={() => setSheet(null)} onReplay={replayAt} onShow={showRoute} />
       <GinsengRulesSheet />
