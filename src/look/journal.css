@@ -1,0 +1,44 @@
+/* Look: Field Journal. Warm paper surfaces, dark brown ink, serif headlines. Colors and type only. */
+:root[data-look='journal'] {
+  --paper: #fbf6ea;
+  --paper-2: #f0e6cf;
+  --paper-line: #e2d5b4;
+  --ink: #2b2113;
+  --ink-muted: #6b5a3e;
+  --look-accent: #2f7d4f;
+  --frost: rgba(251, 246, 234, 0.96);
+  --frost-ink: var(--ink);
+  --frost-muted: var(--ink-muted);
+  --frost-shadow: 0 6px 20px rgba(60, 40, 10, 0.25);
+  --blue: #35556b;
+  --green: var(--look-accent);
+}
+:root[data-look='journal'] .frost-btn, :root[data-look='journal'] .chip, :root[data-look='journal'] .pill-btn,
+:root[data-look='journal'] .chip-list, :root[data-look='journal'] .hour-bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-look='journal'] .hour-bar { background: var(--paper); border-radius: 20px; }
+:root[data-look='journal'] .hour-bar-slider { accent-color: var(--look-accent); }
+:root[data-look='journal'] .chip-item.is-active { background: rgba(47, 125, 79, 0.16); }
+:root[data-look='journal'] .frost-btn.is-on { color: var(--look-accent); }
+:root[data-look='journal'] .thermal-toggle.is-on { background: var(--look-accent); border-color: var(--look-accent); }
+:root[data-look='journal'] .maplibregl-ctrl-scale, :root[data-look='journal'] .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: var(--paper); color: var(--ink); border-color: var(--ink-muted); }
+:root[data-look='journal'] .sheet, :root[data-look='journal'] .esau-panel {
+  --panel: var(--paper); --panel-2: var(--paper-2); --line: var(--paper-line); --text: var(--ink); --muted: var(--ink-muted);
+  background: var(--paper); border-radius: 28px 28px 0 0; box-shadow: 0 -8px 34px rgba(60, 40, 10, 0.3);
+}
+@media (min-width: 720px) { :root[data-look='journal'] .sheet, :root[data-look='journal'] .esau-panel { border-radius: 28px; } }
+:root[data-look='journal'] .sheet-head h2, :root[data-look='journal'] .esau-panel .esau-spot strong,
+:root[data-look='journal'] .picker h2, :root[data-look='journal'] .tutorial-card h2, :root[data-look='journal'] .spot-why h2,
+:root[data-look='journal'] .esau-verdict strong { font-family: Georgia, 'Times New Roman', serif; }
+:root[data-look='journal'] .sheet .sheet-handle { background: var(--paper-line); }
+:root[data-look='journal'] .sheet .toggle { background: #d9ccaa; }
+:root[data-look='journal'] .sheet .toggle.is-on { background: var(--look-accent); }
+:root[data-look='journal'] .sheet .tool-tile { box-shadow: inset 0 0 0 1px var(--paper-line); }
+:root[data-look='journal'] .sheet .basemap-card.is-active { border-color: var(--look-accent); background: #eef3e4; }
+:root[data-look='journal'] .sheet .link-btn, :root[data-look='journal'] .sheet .text-btn,
+:root[data-look='journal'] .esau-panel .link-btn, :root[data-look='journal'] .esau-panel .text-btn { color: var(--look-accent); }
+:root[data-look='journal'] .sheet .primary-btn, :root[data-look='journal'] .sheet .segmented button.is-active,
+:root[data-look='journal'] .sheet .mark-chip.is-active { background: var(--ink); color: var(--paper); }
+:root[data-look='journal'] .esau-panel .esau-reply { background: var(--paper-2); border-left-color: var(--look-accent); }
+:root[data-look='journal'] .sheet .text-input, :root[data-look='journal'] .tutorial-card .text-input { background: #fffdf6; border-color: var(--paper-line); }
+:root[data-look='journal'] .tutorial-card { background: var(--paper); }
