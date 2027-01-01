@@ -17,10 +17,14 @@ interface Props {
   onDone: () => void;
   onJournal: () => void;
   onGotOne: () => void;
+  hasProperty: boolean;
+  onGoProperty: () => void;
+  onSetProperty: () => void;
+  onClearProperty: () => void;
 }
 
 /** The Swiss-army knife: every map tool in one sheet. */
-export function ToolsSheet({ open, onClose, onPhotos, onMarkLocation, onSaved, onCalls, hasCalls, callsHint, onDone, onJournal, onGotOne }: Props) {
+export function ToolsSheet({ open, onClose, onPhotos, onMarkLocation, onSaved, onCalls, hasCalls, callsHint, onDone, onJournal, onGotOne, hasProperty, onGoProperty, onSetProperty, onClearProperty }: Props) {
   const setMode = useTools((s) => s.setMode);
   const recording = useTools((s) => s.recording);
   const startTrack = useTools((s) => s.startTrack);
@@ -32,9 +36,18 @@ export function ToolsSheet({ open, onClose, onPhotos, onMarkLocation, onSaved, o
     onClose();
   };
 
+  const property = hasProperty
+    ? [
+        { id: 'prop-go', name: 'Go to my property', hint: 'Fly back to your land', run: pick(onGoProperty) },
+        { id: 'prop-set', name: 'Move my property here', hint: 'Use what is on screen', run: pick(onSetProperty) },
+        { id: 'prop-clear', name: 'Forget my property', hint: 'Open on your location again', run: pick(onClearProperty) },
+      ]
+    : [{ id: 'prop-set', name: 'Set my property', hint: 'Center the map on your land first', run: pick(onSetProperty) }];
+
   const tools = [
     { id: 'mark', name: 'Mark my location', hint: 'Red X where you stand', run: pick(onMarkLocation), primary: true },
     { id: 'drop', name: 'Drop waypoint', hint: 'Tap the map to place it', run: pick(() => setMode('drop-waypoint')) },
+    ...property,
     { id: 'saved', name: 'My Marks', hint: counts ? `${counts} saved` : 'Waypoints, photos, tracks', run: onSaved },
     { id: 'photos', name: 'Photos', hint: 'Take or add a photo', run: onPhotos },
     ...(hasCalls ? [{ id: 'calls', name: 'Calls', hint: callsHint, run: onCalls }] : []),
