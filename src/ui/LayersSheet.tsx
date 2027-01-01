@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LookPicker } from '../look/LookPicker';
 import { BASEMAP_LABELS, BASEMAP_ORDER, type BasemapId } from '../map/basemaps';
 import { activeOptionIds } from '../layers/tiles';
 import type { LayerDef, LayerFolder, LayerState } from '../layers/types';
@@ -83,6 +84,7 @@ export function LayersSheet({ open, onClose, basemap, onBasemap, folders, state,
               Download this area
             </button>
           )}
+          <LookPicker />
           {states.map((s) => (
             <div key={s}>
               <h3 className="sheet-section">{STATE_NAMES[s] ?? s}</h3>
