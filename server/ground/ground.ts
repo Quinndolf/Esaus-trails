@@ -3,6 +3,7 @@ import type { GroundGrid, WeatherHour } from "../../src/esau/types";
 import { getForecast, memoryCache } from "../../src/model/forecast";
 import type { WeatherHour as ModelHour } from "../../src/model/types";
 import { exportSize, fetchCrops, fetchGreenness } from "./vegetation";
+import { fetchSoilNote } from "./soil";
 
 /**
  * Builds the GroundGrid Esau reads, from public sources with no API key:
@@ -352,7 +353,7 @@ async function buildTerrain(b: Bbox, cols: number, rows: number, f: Fetch, retry
   let demNote = "Elevation: Copernicus 90 m DEM via Open-Meteo, so small benches and creek banks can be smoothed out.";
   let cacheable = true;
   let retryLater = false;
-  const [elevationM, cover, crop, greenness] = await Promise.all([
+  const [elevationM, cover, crop, greenness, soilNote] = await Promise.all([
     fetchElevationWithSource(b, f, cols, rows, { retryDelayMs }).then((r) => {
       if (r.retryLater) retryLater = true;
       if (r.source === "3dep") demNote = "Elevation: USGS 3DEP, about 10 m, so benches, saddles and draws show.";
@@ -376,7 +377,9 @@ async function buildTerrain(b: Bbox, cols: number, rows: number, f: Fetch, retry
       notes.push("Overhead greenness (NAIP) unavailable; food is predicted from land cover and topography only.");
       return undefined;
     }),
+    fetchSoilNote(b, f),
   ]);
+  if (soilNote) notes.push(soilNote);
   // A 3DEP blip is not pinned for the life of the process; the coarser DEM is kept for a minute so a quiet Open-Meteo isn't hit on every tap.
   return { terrain: { elevationM, cover, crop, greenness, notes: [demNote, ...notes], ...(retryLater && cacheable ? { expiresAt: Date.now() + DEP_BREAKER_MS } : {}) }, cacheable };
 }

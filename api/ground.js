@@ -2485,6 +2485,46 @@ async function fetchGreenness(b, f = fetch, cols = 32, rows = cols) {
   return greennessFromPng(await image(f, url, "imagery.nationalmap.gov"), cols, rows);
 }
 
+// server/ground/soil.ts
+function soilQuery(b) {
+  const ring = [[b.west, b.south], [b.east, b.south], [b.east, b.north], [b.west, b.north], [b.west, b.south]].map(([x, y]) => `${x} ${y}`).join(", ");
+  return `SELECT mu.mukey, mu.muname, mu.farmlndcl, c.comppct_r, c.compname, c.drainagecl, c.hydricrating, c.slope_r FROM SDA_Get_Mukey_from_intersection_with_WktWgs84('polygon((${ring}))') k INNER JOIN mapunit mu ON mu.mukey = k.mukey INNER JOIN component c ON c.mukey = mu.mukey AND c.majcompflag = 'Yes'`;
+}
+var lower = (s) => String(s ?? "").toLowerCase();
+function soilLine(table) {
+  if (!Array.isArray(table) || table.length < 2) return null;
+  const [head, ...rows] = table;
+  const col = (n) => head.indexOf(n);
+  const [iFarm, iName, iDrain, iHydric, iPct] = ["farmlndcl", "compname", "drainagecl", "hydricrating", "comppct_r"].map(col);
+  if ([iFarm, iName, iDrain].some((i) => i < 0)) return null;
+  const units = rows.filter((r) => r[iDrain] != null || r[iFarm] != null);
+  if (!units.length) return null;
+  const drained = units.filter((r) => /^(well|excessively|somewhat excessively)/.test(lower(r[iDrain]))).length;
+  const wet = units.filter((r) => /poorly|very poorly/.test(lower(r[iDrain])) || lower(r[iHydric]) === "yes").length;
+  const prime = units.filter((r) => /prime farmland/.test(lower(r[iFarm])) && !/not prime/.test(lower(r[iFarm]))).length;
+  const names = /* @__PURE__ */ new Map();
+  for (const r of units) names.set(String(r[iName]), (names.get(String(r[iName])) ?? 0) + Number(r[iPct] ?? 0));
+  const top = [...names.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n]) => n);
+  const parts = [`Soils on this map (USDA): ${drained} of ${units.length} soil types are well drained`];
+  if (prime) parts.push(`${prime} are prime farmland soil, where crops and food plots do well`);
+  if (wet) parts.push(`${wet} are wet or hydric ground`);
+  return `${parts.join("; ")}. Main soils: ${top.join(", ")}.`;
+}
+async function fetchSoilNote(b, f) {
+  try {
+    const res = await f("https://sdmdataaccess.sc.egov.usda.gov/Tabular/post.rest", {
+      method: "POST",
+      headers: { "content-type": "application/json", "user-agent": "esaus-trails (hunting map)" },
+      body: JSON.stringify({ format: "JSON+COLUMNNAME", query: soilQuery(b) }),
+      signal: AbortSignal.timeout(6e3)
+    });
+    if (!res.ok) return null;
+    return soilLine((await res.json()).Table);
+  } catch {
+    return null;
+  }
+}
+
 // server/ground/ground.ts
 var GRID_SIZE = 32;
 var HALF_LAT = 9e-3;
@@ -2741,7 +2781,7 @@ async function buildTerrain(b, cols, rows, f, retryDelayMs) {
   let demNote = "Elevation: Copernicus 90 m DEM via Open-Meteo, so small benches and creek banks can be smoothed out.";
   let cacheable = true;
   let retryLater = false;
-  const [elevationM, cover, crop, greenness] = await Promise.all([
+  const [elevationM, cover, crop, greenness, soilNote] = await Promise.all([
     fetchElevationWithSource(b, f, cols, rows, { retryDelayMs }).then((r) => {
       if (r.retryLater) retryLater = true;
       if (r.source === "3dep") demNote = "Elevation: USGS 3DEP, about 10 m, so benches, saddles and draws show.";
@@ -2763,8 +2803,10 @@ async function buildTerrain(b, cols, rows, f, retryDelayMs) {
     fetchGreenness(b, f, cols, rows).catch(() => {
       notes.push("Overhead greenness (NAIP) unavailable; food is predicted from land cover and topography only.");
       return void 0;
-    })
+    }),
+    fetchSoilNote(b, f)
   ]);
+  if (soilNote) notes.push(soilNote);
   return { terrain: { elevationM, cover, crop, greenness, notes: [demNote, ...notes], ...retryLater && cacheable ? { expiresAt: Date.now() + DEP_BREAKER_MS } : {} }, cacheable };
 }
 async function buildGroundBbox(b, cols, rows, opts = {}) {
