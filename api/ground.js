@@ -121,27 +121,27 @@ var require_chunkstream = __commonJS({
       this._buffers = null;
       this.emit("close");
     };
-    ChunkStream.prototype._processReadAllowingLess = function(read2) {
+    ChunkStream.prototype._processReadAllowingLess = function(read3) {
       this._reads.shift();
       let smallerBuf = this._buffers[0];
-      if (smallerBuf.length > read2.length) {
-        this._buffered -= read2.length;
-        this._buffers[0] = smallerBuf.slice(read2.length);
-        read2.func.call(this, smallerBuf.slice(0, read2.length));
+      if (smallerBuf.length > read3.length) {
+        this._buffered -= read3.length;
+        this._buffers[0] = smallerBuf.slice(read3.length);
+        read3.func.call(this, smallerBuf.slice(0, read3.length));
       } else {
         this._buffered -= smallerBuf.length;
         this._buffers.shift();
-        read2.func.call(this, smallerBuf);
+        read3.func.call(this, smallerBuf);
       }
     };
-    ChunkStream.prototype._processRead = function(read2) {
+    ChunkStream.prototype._processRead = function(read3) {
       this._reads.shift();
       let pos = 0;
       let count = 0;
-      let data = Buffer.alloc(read2.length);
-      while (pos < read2.length) {
+      let data = Buffer.alloc(read3.length);
+      while (pos < read3.length) {
         let buf = this._buffers[count++];
-        let len = Math.min(buf.length, read2.length - pos);
+        let len = Math.min(buf.length, read3.length - pos);
         buf.copy(data, pos, 0, len);
         pos += len;
         if (len !== buf.length) {
@@ -151,17 +151,17 @@ var require_chunkstream = __commonJS({
       if (count > 0) {
         this._buffers.splice(0, count);
       }
-      this._buffered -= read2.length;
-      read2.func.call(this, data);
+      this._buffered -= read3.length;
+      read3.func.call(this, data);
     };
     ChunkStream.prototype._process = function() {
       try {
         while (this._buffered > 0 && this._reads && this._reads.length > 0) {
-          let read2 = this._reads[0];
-          if (read2.allowLess) {
-            this._processReadAllowingLess(read2);
-          } else if (this._buffered >= read2.length) {
-            this._processRead(read2);
+          let read3 = this._reads[0];
+          if (read3.allowLess) {
+            this._processReadAllowingLess(read3);
+          } else if (this._buffered >= read3.length) {
+            this._processRead(read3);
           } else {
             break;
           }
@@ -1790,12 +1790,12 @@ var require_sync_reader = __commonJS({
     };
     SyncReader.prototype.process = function() {
       while (this._reads.length > 0 && this._buffer.length) {
-        let read2 = this._reads[0];
-        if (this._buffer.length && (this._buffer.length >= read2.length || read2.allowLess)) {
+        let read3 = this._reads[0];
+        if (this._buffer.length && (this._buffer.length >= read3.length || read3.allowLess)) {
           this._reads.shift();
           let buf = this._buffer;
-          this._buffer = buf.slice(read2.length);
-          read2.func.call(this, buf.slice(0, read2.length));
+          this._buffer = buf.slice(read3.length);
+          read3.func.call(this, buf.slice(0, read3.length));
         } else {
           break;
         }
@@ -11413,10 +11413,10 @@ var GeoTIFFImage = class {
    * @param {Boolean} cache Whether or not decoded tiles shall be cached
    * @param {import('./source/basesource.js').BaseSource} source The datasource to read from
    */
-  constructor(fileDirectory, littleEndian, cache, source) {
+  constructor(fileDirectory, littleEndian, cache2, source) {
     this.fileDirectory = fileDirectory;
     this.littleEndian = littleEndian;
-    this.tiles = cache ? [] : null;
+    this.tiles = cache2 ? [] : null;
     this.isTiled = !fileDirectory.hasTag("StripOffsets");
     const planarConfiguration = fileDirectory.getValue("PlanarConfiguration") ?? 1;
     if (planarConfiguration !== 1 && planarConfiguration !== 2) {
@@ -12612,11 +12612,11 @@ var QuickLRU = class extends Map {
     this._size = 0;
   }
   // TODO: Use private class methods when targeting Node.js 16.
-  _emitEvictions(cache) {
+  _emitEvictions(cache2) {
     if (typeof this.onEviction !== "function") {
       return;
     }
-    for (const [key, item] of cache) {
+    for (const [key, item] of cache2) {
       this.onEviction(key, item.value);
     }
   }
@@ -12638,8 +12638,8 @@ var QuickLRU = class extends Map {
   _getItemValue(key, item) {
     return item.expiry ? this._getOrDeleteIfExpired(key, item) : item.value;
   }
-  _peek(key, cache) {
-    const item = cache.get(key);
+  _peek(key, cache2) {
+    const item = cache2.get(key);
     return this._getItemValue(key, item);
   }
   _set(key, value) {
@@ -14374,6 +14374,64 @@ async function read(b, f) {
   }
 }
 
+// server/ground/climate.ts
+var HEAVY_MM = 25.4;
+var YEARS = 5;
+function climateLine(d, today) {
+  const time = d?.time, rain = d?.precipitation_sum;
+  if (!Array.isArray(time) || !Array.isArray(rain) || time.length < 365) return null;
+  const n = Math.min(time.length, rain.length);
+  const mm = (i) => Number.isFinite(rain[i]) ? rain[i] : 0;
+  const years = n / 365;
+  let heavy = 0;
+  for (let i = 0; i < n; i++) if (mm(i) >= HEAVY_MM) heavy++;
+  const perYear = Math.round(heavy / years * 10) / 10;
+  const sum2 = (from, to) => {
+    let s = 0;
+    for (let i = Math.max(0, from); i < to; i++) s += mm(i);
+    return s;
+  };
+  const last30 = sum2(n - 30, n);
+  const past = [];
+  for (let y = 1; y < Math.floor(years); y++) past.push(sum2(n - 30 - y * 365, n - y * 365));
+  const normal = past.length ? past.reduce((a, b) => a + b, 0) / past.length : null;
+  const last3 = sum2(n - 3, n);
+  const parts = [`${perYear} heavy-rain days a year (an inch or more) over the last ${Math.round(years)} years`];
+  if (normal && normal > 5) {
+    const ratio = last30 / normal;
+    const word = ratio > 1.4 ? "wetter than usual" : ratio < 0.6 ? "drier than usual" : "about normal";
+    parts.push(`the past 30 days were ${word} (${(last30 / 25.4).toFixed(1)} in of rain)`);
+  }
+  let tail = "";
+  if (last3 >= HEAVY_MM) tail = " It just soaked this ground: creeks run high, low spots are mud, and deer move off the wet bottoms and crossings.";
+  return `Weather history (Open-Meteo, as of ${today}): ${parts.join("; ")}.${tail}`;
+}
+var iso = (d) => d.toISOString().slice(0, 10);
+var cache = /* @__PURE__ */ new Map();
+async function fetchClimateNote(b, f, now = /* @__PURE__ */ new Date()) {
+  const key = `${((b.north + b.south) / 2).toFixed(2)},${((b.east + b.west) / 2).toFixed(2)}`;
+  const hit = cache.get(key);
+  if (hit && now.getTime() - hit.at < 6 * 3600 * 1e3) return hit.note;
+  const note = await read2(b, f, now);
+  if (note) cache.set(key, { at: now.getTime(), note });
+  return note;
+}
+async function read2(b, f, now) {
+  try {
+    const end = new Date(now.getTime() - 2 * 864e5);
+    const start = new Date(end.getTime() - YEARS * 365 * 864e5);
+    const lat = ((b.north + b.south) / 2).toFixed(3);
+    const lng = ((b.east + b.west) / 2).toFixed(3);
+    const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lng}&start_date=${iso(start)}&end_date=${iso(end)}&daily=precipitation_sum&precipitation_unit=mm&timezone=auto`;
+    const res = await Promise.race([f(url, { headers: { "user-agent": "esaus-trails (hunting map)" } }), new Promise((r) => setTimeout(() => r(null), 5e3))]);
+    if (!res || !res.ok) return null;
+    const body = await res.json();
+    return climateLine(body.daily, iso(end));
+  } catch {
+    return null;
+  }
+}
+
 // server/ground/ground.ts
 var GRID_SIZE = 32;
 var HALF_LAT = 9e-3;
@@ -14630,7 +14688,7 @@ async function buildTerrain(b, cols, rows, f, retryDelayMs) {
   let demNote = "Elevation: Copernicus 90 m DEM via Open-Meteo, so small benches and creek banks can be smoothed out.";
   let cacheable = true;
   let retryLater = false;
-  const [elevationM, cover, crop, greenness, soilNote, satNote] = await Promise.all([
+  const [elevationM, cover, crop, greenness, soilNote, satNote, climateNote] = await Promise.all([
     fetchElevationWithSource(b, f, cols, rows, { retryDelayMs }).then((r) => {
       if (r.retryLater) retryLater = true;
       if (r.source === "3dep") demNote = "Elevation: USGS 3DEP, about 10 m, so benches, saddles and draws show.";
@@ -14654,10 +14712,12 @@ async function buildTerrain(b, cols, rows, f, retryDelayMs) {
       return void 0;
     }),
     fetchSoilNote(b, f),
-    fetchRecentNdviNote(b, f)
+    fetchRecentNdviNote(b, f),
+    fetchClimateNote(b, f)
   ]);
   if (soilNote) notes.push(soilNote);
   if (satNote) notes.push(satNote);
+  if (climateNote) notes.push(climateNote);
   return { terrain: { elevationM, cover, crop, greenness, notes: [demNote, ...notes], ...retryLater && cacheable ? { expiresAt: Date.now() + DEP_BREAKER_MS } : {} }, cacheable };
 }
 async function buildGroundBbox(b, cols, rows, opts = {}) {
