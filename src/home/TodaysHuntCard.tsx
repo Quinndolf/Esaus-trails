@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import type { GeoJSONSource, Map as MLMap } from 'maplibre-gl';
 import { useEsau } from '../esau/ui/store';
 import { useHour } from '../hour/store';
-import { ensureGroundForView } from '../hour/view';
+import { ensureGroundForView, viewGround } from '../hour/view';
 import { gridCenter, type LngLat } from '../model/geo';
 import type { HuntOutlook } from '../model/huntOutlook';
 import { todaysHunt } from './todaysHunt';
@@ -39,6 +39,7 @@ export function TodaysHuntCard({ map }: { map: MLMap | null }) {
   const movement = useHour((s) => s.movement);
   const grid = useHour((s) => s.grid);
   const status = useHour((s) => s.status);
+  const error = useHour((s) => s.error);
   const deer = species === 'whitetail';
 
   const hunt = useMemo(() => {
@@ -82,7 +83,7 @@ export function TodaysHuntCard({ map }: { map: MLMap | null }) {
           set(true);
         }}
       >
-        Today's hunt
+        {busy ? 'Reading the ground…' : "Today's hunt"}
       </button>
       {on && (
         <div className="spot-why hunt-card" role="dialog" aria-label="Today's hunt" data-testid="todays-hunt-card">
@@ -105,6 +106,13 @@ export function TodaysHuntCard({ map }: { map: MLMap | null }) {
                 <dd>A prediction from food, terrain, wind and thermals. It is not a sighting.</dd>
               </div>
             </dl>
+          ) : status === 'error' ? (
+            <>
+              <p className="hint" data-testid="todays-hunt-error">{error ?? "Couldn't read the ground."}</p>
+              <button className="pill-btn" data-testid="todays-hunt-retry" disabled={!map} onClick={() => map && void useHour.getState().load(viewGround(map))}>
+                Try again
+              </button>
+            </>
           ) : (
             <p className="hint">Reading the ground…</p>
           )}

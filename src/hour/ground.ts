@@ -57,9 +57,26 @@ export function groundFits(grid: Bbox, want: Bbox): boolean {
   return inside && ratio > 0.7 && ratio < 1.4;
 }
 
-/** Ground grid (elevation, cover, crop, weather) from the server's /api/ground. */
+/** The server gives up at 30 s; wait a little longer for its answer, then stop so the screen never sits on "loading". */
+export const GROUND_TIMEOUT_MS = 40_000;
+
+/** Ground grid (elevation, cover, crop, weather) from the server's /api/ground. Stops after GROUND_TIMEOUT_MS, body included. */
 export async function fetchGround(b: Bbox, opts: { signal?: AbortSignal; cells?: number } = {}): Promise<GroundGrid> {
-  const cells = String(opts.cells ?? 32);
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), GROUND_TIMEOUT_MS);
+  const signal = opts.signal ? AbortSignal.any([opts.signal, timeout.signal]) : timeout.signal;
+  try {
+    return await readGround(b, signal, opts.cells);
+  } catch (err) {
+    if (timeout.signal.aborted && !opts.signal?.aborted) throw new Error('Reading the ground took too long. Check your signal and try again.');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readGround(b: Bbox, signal: AbortSignal, cellsOpt?: number): Promise<GroundGrid> {
+  const cells = String(cellsOpt ?? 32);
   const q = new URLSearchParams({
     west: b.west.toFixed(5),
     south: b.south.toFixed(5),
@@ -68,7 +85,7 @@ export async function fetchGround(b: Bbox, opts: { signal?: AbortSignal; cells?:
     cols: cells,
     rows: cells,
   });
-  const res = await fetch(`/api/ground?${q}`, { signal: opts.signal });
+  const res = await fetch(`/api/ground?${q}`, { signal });
   if (!res.ok) {
     let detail = '';
     try {
