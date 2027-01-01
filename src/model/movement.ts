@@ -5,6 +5,8 @@ import { cellAt, cellCenter, clamp, idx, M_TO_FT, M_TO_YD, smoothstep, yardsBetw
 import { analyzeTerrain, type Terrain } from './terrain';
 import type { WindField } from './wind';
 import type { SunPosition, WeatherHour } from './types';
+import { rutEffect, type RutEffect } from './rut';
+import { whitetailPhase } from '../esau/species/whitetail';
 
 /**
  * Whitetail bedding, travel corridors and trails, ported from the prototype's
@@ -333,7 +335,7 @@ function trailsAndCorridor(grid: GroundGrid, s: Static, fl: FoodLayer, beds: Bed
  * bedded through the middle of the day, out feeding after dark. Heat, a hard
  * wind and a bright midday all push them toward the bed.
  */
-export function whitetailActivity(sun: SunPosition, weather: WeatherHour, moveFactor = 1): Activity {
+export function whitetailActivity(sun: SunPosition, weather: WeatherHour, moveFactor = 1, rut?: RutEffect): Activity {
   const alt = sun.altitude;
   const twilight = smoothstep(-14, -4, alt) * smoothstep(16, 4, alt); // peak from just before light to ~16° up
   let moving = 0.12 + 0.68 * twilight;
@@ -342,6 +344,7 @@ export function whitetailActivity(sun: SunPosition, weather: WeatherHour, moveFa
   if (weather.tempF >= 75 && alt > 10) moving *= 0.6;
   if (weather.tempF <= 20 && alt > 15) moving *= 1.25; // cold snaps bring midday feeding
   moving *= moveFactor; // pressure trend, front and moon: small nudges from the atmosphere model
+  if (rut) moving = Math.max(moving * rut.moving, rut.middayFloor); // bucks cruise in daylight in the rut
   const bedded = Math.max(0.05, 1 - moving - feeding);
   const sum = bedded + moving + feeding;
   moving /= sum;
@@ -391,14 +394,15 @@ export function createMovementModel(grid: GroundGrid, pins: Pin[] = []): Movemen
         band = { bedding, beds, ...trailsAndCorridor(grid, s, fl, beds, pins) };
         bands.set(key, band);
       }
-      const activity = whitetailActivity(sun, weather, moveFactor);
+      const rut = date ? rutEffect(whitetailPhase(date, (grid.north + grid.south) / 2).id) : undefined;
+      const activity = whitetailActivity(sun, weather, moveFactor, rut);
       const n = band.bedding.length;
       const presence = new Float32Array(n);
       let top = 0.001;
       for (let i = 0; i < n; i++) {
         const v =
           activity.bedded * band.bedding[i] ** 2 +
-          activity.moving * band.corridor[i] +
+          activity.moving * band.corridor[i] * (1 + (rut?.funnel ?? 0) * s.saddle[i]) +
           activity.feeding * fl.foodNear[i];
         presence[i] = v;
         top = Math.max(top, v);
@@ -414,7 +418,7 @@ export function createMovementModel(grid: GroundGrid, pins: Pin[] = []): Movemen
         beds: band.beds,
         trails: band.trails,
         activity,
-        line: movementLine(activity, band.beds.length),
+        line: [movementLine(activity, band.beds.length), rut?.line].filter(Boolean).join(' '),
       };
     },
   };
