@@ -7,6 +7,7 @@ import { useTools } from '../tools/store';
 import { BottomSheet } from '../ui/BottomSheet';
 import { TrashIcon } from '../ui/icons';
 import { buildMarks, countByKind, filterMarks, type MarkFilter, type MarkItem } from './model';
+import { buildExport, shareExport } from './exportMarks';
 import { useUndoDeletes } from './undo';
 import './marks.css';
 
@@ -119,6 +120,22 @@ export function MarksSheet({ open, onClose, map }: { open: boolean; onClose: () 
   const counts = countByKind(all);
   const shown = filterMarks(all, filter, query);
 
+  const [withPhotos, setWithPhotos] = useState(true);
+  const [shareState, setShareState] = useState<'idle' | 'working' | 'shared' | 'saved' | 'error'>('idle');
+  const total = waypoints.length + pins.length + tracks.length + shapes.length;
+
+  /** Bundles everything into one file and hands it to the phone's share sheet. Nothing is sent until the hunter picks where. */
+  const share = async () => {
+    setShareState('working');
+    try {
+      const data = await buildExport({ waypoints, pins, tracks, shapes }, { photos: withPhotos });
+      const r = await shareExport(data);
+      setShareState(r === 'cancelled' ? 'idle' : r);
+    } catch {
+      setShareState('error');
+    }
+  };
+
   const jump = (m: MarkItem) => {
     fitTo(map, m.points);
     onClose();
@@ -143,9 +160,20 @@ export function MarksSheet({ open, onClose, map }: { open: boolean; onClose: () 
         ))}
       </ul>
       {!shown.length && <p className="hint">{all.length ? 'Nothing matches.' : 'Marks, photos, tracks and shapes you make will show up here.'}</p>}
+      <div className="mark-share" data-testid="mark-share">
+        <button className="primary-btn" disabled={!total || shareState === 'working'} onClick={share} data-testid="mark-share-btn">
+          {shareState === 'working' ? 'Packing…' : 'Share my marks'}
+        </button>
+        <label className="hint">
+          <input type="checkbox" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} /> Include photos (small copies)
+        </label>
+        {shareState === 'shared' && <p className="hint">Shared.</p>}
+        {shareState === 'saved' && <p className="hint">Saved as a file in your downloads. Send it from there.</p>}
+        {shareState === 'error' && <p className="hint">Couldn't pack the file. Try again, or turn photos off.</p>}
+      </div>
       <p className="hint">
         Tap a row to jump to it on the map. Swipe left to delete (you get 5 seconds to undo). On the map, press and hold a marker, then drag it to fix its spot.
-        Everything stays on this phone.
+        Everything stays on this phone until you tap Share my marks.
       </p>
     </BottomSheet>
   );

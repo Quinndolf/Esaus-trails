@@ -62,3 +62,17 @@ describe('My Marks sheet', () => {
     expect(useTools.getState().removeWaypoint).not.toHaveBeenCalled();
   });
 });
+
+describe('Share my marks button', () => {
+  afterEach(() => void (document.body.innerHTML = ''));
+  it('is disabled with nothing to share and enabled with marks', async () => {
+    useTools.setState({ waypoints: [], shapes: [], tracks: [] } as any);
+    usePhotoPins.setState({ pins: [] });
+    let host = await mount();
+    expect((host.querySelector('[data-testid="mark-share-btn"]') as HTMLButtonElement).disabled).toBe(true);
+    document.body.innerHTML = '';
+    useTools.setState({ waypoints: [wp('w1', 'Stand')] } as any);
+    host = await mount();
+    expect((host.querySelector('[data-testid="mark-share-btn"]') as HTMLButtonElement).disabled).toBe(false);
+  });
+});
