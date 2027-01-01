@@ -14,8 +14,8 @@ const KINDS: { id: SightingKind; label: string }[] = [
 const when = (at: number) => new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 /**
- * Deer you saw, logged by hand. It lives on this phone only, and for now it only keeps a list and reads back
- * your own pattern (busiest hours, wind, hot spots). It does NOT change Esau's predictions yet.
+ * Deer you saw, logged by hand. It lives on this phone only, and it reads back your own pattern (busiest
+ * hours, wind, hot spots) and, together with your marks, nudges the deer model close by; the hunt card says when it did.
  */
 export function SightingsSection({ map }: { map: MLMap | null }) {
   const sightings = useSightings((s) => s.sightings);
@@ -89,7 +89,7 @@ export function SightingsSection({ map }: { map: MLMap | null }) {
           </li>
         ))}
       </ul>
-      {!sightings.length && <p className="hint">Log the deer you see. After 5 sightings I can read back your own pattern. It stays on this phone, and Esau's predictions don't use it yet.</p>}
+      {!sightings.length && <p className="hint">Log the deer you see. After 5 sightings I can read back your own pattern. It stays on this phone. Your sightings and marks nudge the predicted beds and trails close to them, and the Today's hunt card tells you when they did.</p>}
     </section>
   );
 }

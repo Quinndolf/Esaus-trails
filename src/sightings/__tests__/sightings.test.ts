@@ -76,3 +76,23 @@ describe('reading your existing marks', () => {
     expect(markLines([])).toEqual([]);
   });
 });
+
+import { signNudges } from '../model';
+
+describe('signNudges', () => {
+  it('turns bed sign and midday sightings into bed evidence, trail sign and dawn sightings into trail evidence', () => {
+    const list: Sighting[] = [
+      s({ kind: 'sign', sign: 'bed', hour: 0, lngLat: [-85.5, 37.5] }),
+      s({ kind: 'sign', sign: 'bumped', hour: 0, lngLat: [-85.5, 37.5] }),
+      s({ kind: 'sign', sign: 'rub', hour: 0, lngLat: [-85.5, 37.5] }),
+      s({ kind: 'buck', hour: 12, lngLat: [-85.5, 37.5] }),
+      s({ kind: 'deer', hour: 6, lngLat: [-85.5, 37.5] }),
+      s({ kind: 'sign', sign: 'food', hour: 0, lngLat: [-85.5, 37.5] }),
+    ];
+    const out = signNudges(list);
+    expect(out.filter((n) => n.kind === 'bed')).toHaveLength(3);
+    expect(out.filter((n) => n.kind === 'corridor')).toHaveLength(2);
+    for (const n of out) expect(n.weight).toBeGreaterThan(0);
+    expect(out.every((n) => n.weight <= 1)).toBe(true);
+  });
+});

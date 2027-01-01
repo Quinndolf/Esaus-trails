@@ -16,6 +16,8 @@ import { whitetailPhase } from '../esau/species/whitetail';
  */
 
 export interface Bed {
+  /** True when the hunter's own marks are part of why this bed scored well. */
+  marked?: boolean;
   lngLat: LngLat;
   score: number;
   elevationFt: number;
@@ -36,7 +38,24 @@ export interface Activity {
   heading: 'to-bed' | 'to-food' | 'none';
 }
 
+/**
+ * Deer sign the hunter marked (a bed, a bumped deer, a rub, a scrape, a trail, a deer seen). It nudges the model
+ * close by and only modestly; `weight` is 0-1. Used on the phone only.
+ */
+export interface SignNudge {
+  lngLat: LngLat;
+  /** 'bed' evidence pulls bedding toward it; 'corridor' evidence (trail, rub, scrape, a deer on the move) raises trail odds. */
+  kind: 'bed' | 'corridor';
+  weight: number;
+}
+
+/** How far a mark reaches, and the most it can add to a 0-1 score. Deliberately small. */
+const NUDGE_REACH_YD = { bed: 150, corridor: 100 };
+const NUDGE_MAX = { bed: 0.18, corridor: 0.12 };
+
 export interface MovementHour {
+  /** Set when the hunter's own marks changed this read; plain words for the app to show. Empty otherwise. */
+  signLines: string[];
   bedding: Float32Array;
   corridor: Float32Array;
   /** 0-1, where a deer most likely is this hour. */
@@ -373,10 +392,38 @@ export interface MovementModel {
 }
 
 /** Build once per grid and pin set; `at` is cheap and memoized per temperature/wind band. */
-export function createMovementModel(grid: GroundGrid, pins: Pin[] = []): MovementModel {
+/** Sum of mark nudges reaching each cell, 0..NUDGE_MAX[kind]. */
+function nudgeField(grid: GroundGrid, marks: SignNudge[], kind: SignNudge['kind']): Float32Array {
+  const n = grid.cols * grid.rows;
+  const out = new Float32Array(n);
+  for (const m of marks) {
+    if (m.kind !== kind) continue;
+    if (cellAt(grid, m.lngLat) == null) continue;
+    for (let i = 0; i < n; i++) {
+      const yd = yardsBetween(cellCenter(grid, i), m.lngLat);
+      if (yd < NUDGE_REACH_YD[kind]) out[i] += clamp(m.weight, 0, 1) * NUDGE_MAX[kind] * smoothstep(NUDGE_REACH_YD[kind], 0, yd);
+    }
+  }
+  for (let i = 0; i < n; i++) out[i] = Math.min(NUDGE_MAX[kind], out[i]);
+  return out;
+}
+
+function signSentence(bedMarks: number, corridorMarks: number): string[] {
+  if (!bedMarks && !corridorMarks) return [];
+  const parts: string[] = [];
+  if (bedMarks) parts.push(`${bedMarks} of your bed or deer marks pulled bedding toward them`);
+  if (corridorMarks) parts.push(`${corridorMarks} of your trail or sign marks raised the trail odds nearby`);
+  return [`Your own marks changed this read: ${parts.join(' and ')}.`];
+}
+
+export function createMovementModel(grid: GroundGrid, pins: Pin[] = [], marks: SignNudge[] = []): MovementModel {
   const s = buildStatic(grid);
   const foods = new Map<FoodSeason, FoodLayer>();
   const bands = new Map<string, { bedding: Float32Array; beds: Bed[]; trails: Trail[]; corridor: Float32Array }>();
+  const onMap = marks.filter((m) => cellAt(grid, m.lngLat) != null);
+  const bedNudge = onMap.some((m) => m.kind === 'bed') ? nudgeField(grid, onMap, 'bed') : null;
+  const corNudge = onMap.some((m) => m.kind === 'corridor') ? nudgeField(grid, onMap, 'corridor') : null;
+  const signLines = signSentence(onMap.filter((m) => m.kind === 'bed').length, onMap.filter((m) => m.kind === 'corridor').length);
   return {
     terrain: s.terrain,
     at(sun, weather, wind, moveFactor = 1, date) {
@@ -390,8 +437,12 @@ export function createMovementModel(grid: GroundGrid, pins: Pin[] = []): Movemen
       let band = bands.get(key);
       if (!band) {
         const bedding = beddingScores(grid, s, fl, warm, wind ?? null, windy);
+        if (bedNudge) for (let i = 0; i < bedding.length; i++) bedding[i] = Math.min(1, bedding[i]! + bedNudge[i]!);
         const beds = pickBeds(grid, bedding);
-        band = { bedding, beds, ...trailsAndCorridor(grid, s, fl, beds, pins) };
+        if (bedNudge) for (const b of beds) { const i = cellAt(grid, b.lngLat); if (i != null && bedNudge[i]! > 0.02) b.marked = true; }
+        const tc = trailsAndCorridor(grid, s, fl, beds, pins);
+        if (corNudge) for (let i = 0; i < tc.corridor.length; i++) tc.corridor[i] = Math.min(1, tc.corridor[i]! + corNudge[i]!);
+        band = { bedding, beds, ...tc };
         bands.set(key, band);
       }
       const rut = date ? rutEffect(whitetailPhase(date, (grid.north + grid.south) / 2).id) : undefined;
@@ -409,6 +460,7 @@ export function createMovementModel(grid: GroundGrid, pins: Pin[] = []): Movemen
       }
       for (let i = 0; i < n; i++) presence[i] /= top;
       return {
+        signLines,
         bedding: band.bedding,
         corridor: band.corridor,
         presence,

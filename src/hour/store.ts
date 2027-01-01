@@ -4,8 +4,22 @@ import { useEsau } from '../esau/ui/store';
 import type { ConditionsModel } from '../model/conditions';
 import { conditionsForGrid } from '../model/esau';
 import { createMovementModel, type MovementModel } from '../model/movement';
+import { usePhotoPins } from '../photos/store';
+import { signFromMarks, signNudges } from '../sightings/model';
+import { useSightings } from '../sightings/store';
+import { useTools } from '../tools/store';
 import { fetchGround, type Bbox } from './ground';
 import { nearestSavedGround, saveGround } from './groundCache';
+
+/** The hunter's own sightings and marks, as nudges for the deer model. Read on this phone only. */
+function currentNudges() {
+  try {
+    const marks = signFromMarks({ waypoints: useTools.getState().waypoints, pins: usePhotoPins.getState().pins });
+    return signNudges([...useSightings.getState().sightings, ...marks]);
+  } catch {
+    return [];
+  }
+}
 
 const THERMALS_KEY = 'esau-show-thermals';
 function readThermalsPref(): boolean {
@@ -79,7 +93,7 @@ export const useHour = create<HourState>((set, get) => ({
   useGrid(grid, now = new Date()) {
     // Esau's tap reading and the slider share one conditions model per grid.
     const conditions = conditionsForGrid(grid);
-    const movement = createMovementModel(grid);
+    const movement = createMovementModel(grid, [], currentNudges());
     const hours = conditions.hours(24, now);
     set({ status: 'ready', error: null, grid, conditions, movement, hours, date: hours[0], open: true, staleSince: null });
   },
@@ -106,3 +120,12 @@ export const useHour = create<HourState>((set, get) => ({
     }
   },
 }));
+
+// When sightings or marks change, rebuild the deer model so the next read uses them.
+const refreshMovement = () => {
+  const { grid } = useHour.getState();
+  if (grid) useHour.setState({ movement: createMovementModel(grid, [], currentNudges()) });
+};
+useSightings.subscribe((s, p) => { if (s.sightings !== p.sightings) refreshMovement(); });
+useTools.subscribe((s, p) => { if (s.waypoints !== p.waypoints) refreshMovement(); });
+usePhotoPins.subscribe((s, p) => { if (s.pins !== p.pins) refreshMovement(); });
