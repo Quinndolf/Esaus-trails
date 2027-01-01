@@ -24,7 +24,7 @@ import {
   usePhotoPinMarkers,
   usePhotoPins,
 } from './photos';
-import { ToolBar, TrackerChip, WaypointSheet, isToolCapturingTaps, useToolLayers, useTools } from './tools';
+import { MoveNudges, ToolBar, TrackerChip, WaypointSheet, isToolCapturingTaps, useToolLayers, useTools } from './tools';
 import { NorthButton } from './map/NorthButton';
 import { CompassIcon, LayersIcon, LocateFilledIcon, LocateIcon, ToolsIcon } from './ui/icons';
 import { CallsSheet } from './calls/CallsSheet';
@@ -393,6 +393,7 @@ export function App() {
       <WaypointSheet />
       <ToolBar />
       <TrackerChip />
+      <MoveNudges />
       <PhotosSheet open={sheet === 'photos'} onClose={() => setSheet(null)} />
       <PhotoPinSheet />
       <EsauPanel />

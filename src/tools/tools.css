@@ -56,3 +56,5 @@
 textarea.text-input { resize: vertical; font: inherit; }
 .wp-photo-details { margin: 10px 0; }
 .wp-photo-details .wp-detail-row { display: contents; }
+.nudge-stack { position: absolute; left: 12px; right: 12px; top: calc(var(--safe-t) + 150px); z-index: 4; display: flex; flex-direction: column; gap: 6px; max-width: 520px; margin: 0 auto; }
+.nudge-stack .advisory { text-align: left; border: 0; border-left: 5px solid #e0a020; font: inherit; cursor: pointer; }
