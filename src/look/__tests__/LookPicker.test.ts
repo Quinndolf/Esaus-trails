@@ -18,5 +18,7 @@ describe('LookPicker', () => {
     expect(document.documentElement.dataset.look).toBe('night');
     expect(localStorage.getItem('esau.look')).toBe('night');
     expect(btn('night').getAttribute('aria-pressed')).toBe('true');
+    await act(async () => btn('journal').click());
+    expect(document.documentElement.dataset.look).toBe('journal');
   });
 });

@@ -5,6 +5,7 @@ import { CrashGuard } from './ui/CrashGuard';
 import './styles.css';
 import './look/glass.css';
 import './look/night.css';
+import './look/journal.css';
 import { applyLook } from './look/look';
 
 applyLook();
