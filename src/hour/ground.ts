@@ -64,14 +64,21 @@ export const GROUND_TIMEOUT_MS = 40_000;
 export async function fetchGround(b: Bbox, opts: { signal?: AbortSignal; cells?: number } = {}): Promise<GroundGrid> {
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), GROUND_TIMEOUT_MS);
-  const signal = opts.signal ? AbortSignal.any([opts.signal, timeout.signal]) : timeout.signal;
+  // One controller for both reasons to stop. (AbortSignal.any is missing on iPhones before iOS 17.4.)
+  const stop = new AbortController();
+  const onTimeout = () => stop.abort();
+  const onCaller = () => stop.abort();
+  timeout.signal.addEventListener('abort', onTimeout);
+  if (opts.signal?.aborted) stop.abort();
+  opts.signal?.addEventListener('abort', onCaller);
   try {
-    return await readGround(b, signal, opts.cells);
+    return await readGround(b, stop.signal, opts.cells);
   } catch (err) {
     if (timeout.signal.aborted && !opts.signal?.aborted) throw new Error('Reading the ground took too long. Check your signal and try again.');
     throw err;
   } finally {
     clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', onCaller);
   }
 }
 
