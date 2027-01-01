@@ -1,0 +1,59 @@
+/* Look: Glass on Satellite. Frosted dark-glass surfaces with white text over the map.
+   Only colors and surfaces; layout and behavior are untouched. Remove this file and the
+   import in main.tsx to go back to the old look. */
+:root[data-look='glass'] {
+  --glass: rgba(16, 28, 20, 0.58);
+  --glass-strong: rgba(16, 28, 20, 0.82);
+  --glass-line: rgba(255, 255, 255, 0.2);
+  --glass-blur: blur(22px) saturate(1.4);
+  --look-accent: #7ff0ff;
+  --frost: var(--glass);
+  --frost-ink: #ffffff;
+  --frost-muted: rgba(255, 255, 255, 0.72);
+  --frost-shadow: 0 8px 28px rgba(0, 0, 0, 0.3), inset 0 0 0 1px var(--glass-line);
+  --blue: var(--look-accent);
+}
+:root[data-look='glass'] .frost-btn, :root[data-look='glass'] .chip, :root[data-look='glass'] .pill-btn,
+:root[data-look='glass'] .chip-list, :root[data-look='glass'] .hour-bar {
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+:root[data-look='glass'] .hour-bar { background: var(--glass); border-radius: 22px; }
+:root[data-look='glass'] .hour-bar-slider { accent-color: var(--look-accent); }
+:root[data-look='glass'] .chip-item.is-active { background: rgba(127, 240, 255, 0.18); }
+:root[data-look='glass'] .chip, :root[data-look='glass'] .pill-btn { font-weight: 600; letter-spacing: 0.01em; }
+:root[data-look='glass'] .status-line { color: #ffb199; }
+:root[data-look='glass'] .range-pill, :root[data-look='glass'] .mock-chip { border-radius: 18px; }
+:root[data-look='glass'] .mock-chip button { background: rgba(255, 255, 255, 0.16); }
+:root[data-look='glass'] .spot-why, :root[data-look='glass'] .advisory-stack { border-radius: 22px; }
+:root[data-look='glass'] .spot-why { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); background: var(--glass-strong); }
+:root[data-look='glass'] .thermal-toggle { border-color: var(--frost-muted); }
+:root[data-look='glass'] .thermal-toggle.is-on { background: var(--look-accent); border-color: var(--look-accent); color: #06262b; }
+:root[data-look='glass'] .maplibregl-ctrl-scale, :root[data-look='glass'] .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: var(--glass); color: var(--frost-ink); border-color: var(--frost-muted); }
+
+/* Bottom sheets and Esau's read card: dark glass, white text. */
+:root[data-look='glass'] .sheet, :root[data-look='glass'] .esau-panel {
+  --panel: var(--glass-strong); --panel-2: rgba(255, 255, 255, 0.1); --line: var(--glass-line);
+  --text: #ffffff; --muted: rgba(255, 255, 255, 0.68); color-scheme: dark;
+  background: var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border-radius: 28px 28px 0 0; box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.4), inset 0 1px 0 var(--glass-line);
+}
+@media (min-width: 720px) { :root[data-look='glass'] .sheet, :root[data-look='glass'] .esau-panel { border-radius: 28px; } }
+:root[data-look='glass'] .sheet .sheet-handle { background: rgba(255, 255, 255, 0.35); }
+:root[data-look='glass'] .sheet .toggle { background: rgba(255, 255, 255, 0.22); }
+:root[data-look='glass'] .sheet .toggle.is-on { background: #34c759; }
+:root[data-look='glass'] .sheet .swatch { border-color: rgba(255, 255, 255, 0.3); }
+:root[data-look='glass'] .sheet .tool-tile { box-shadow: inset 0 0 0 1px var(--glass-line); }
+:root[data-look='glass'] .sheet .tool-tile.is-primary { background: rgba(229, 57, 53, 0.22); color: #ffd6d3; box-shadow: inset 0 0 0 2px #ff6b63; }
+:root[data-look='glass'] .sheet .basemap-card.is-active { border-color: var(--look-accent); background: rgba(127, 240, 255, 0.14); }
+:root[data-look='glass'] .sheet .link-btn, :root[data-look='glass'] .sheet .text-btn,
+:root[data-look='glass'] .esau-panel .link-btn, :root[data-look='glass'] .esau-panel .text-btn { color: var(--look-accent); }
+:root[data-look='glass'] .sheet .primary-btn, :root[data-look='glass'] .sheet .segmented button.is-active { background: #fff; color: #12331d; }
+:root[data-look='glass'] .esau-panel .esau-reply { background: rgba(255, 255, 255, 0.1); border-left-color: var(--look-accent); }
+:root[data-look='glass'] .esau-panel .badge.conf-good { background: rgba(52, 199, 89, 0.3); color: #c9f5d4; }
+:root[data-look='glass'] .esau-panel .badge.conf-low { background: rgba(255, 122, 89, 0.3); color: #ffd9cc; }
+:root[data-look='glass'] .esau-panel .esau-spot strong { color: #fff; }
+/* Light cards that sit inside the dark panel keep their own dark text. */
+:root[data-look='glass'] .tutorial-card { --frost-ink: #1c2a1f; --frost-muted: #5b6b5f; }
+:root[data-look='glass'] .esau-advisory, :root[data-look='glass'] .esau-verdict { background: rgba(255, 255, 255, 0.94); }
+:root[data-look='glass'] .sheet .mark-chip.is-active { background: #fff; color: #12331d; }
