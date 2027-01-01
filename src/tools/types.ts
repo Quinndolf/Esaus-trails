@@ -34,6 +34,8 @@ export interface TrackPoint {
   lngLat: LngLat;
   time: number;
   altitude: number | null;
+  /** True when the phone was not recording just before this point (app closed, screen locked). Never joined to the previous point. */
+  gap?: boolean;
 }
 
 export interface Track {
@@ -42,8 +44,10 @@ export interface Track {
   points: TrackPoint[];
   startedAt: number;
   endedAt: number;
-  /** Meters. */
+  /** Meters, counting only stretches the phone actually recorded. */
   distance: number;
+  /** How many times recording broke off and resumed. */
+  gapCount?: number;
 }
 
 /** What a map tap does right now. */

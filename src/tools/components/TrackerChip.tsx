@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatDistance, formatDuration } from '../../map/geo';
 import { useTools } from '../store';
 
-/** Shows while a route is recording: elapsed time, distance and a stop button. */
+/** Shows while a hunt is running: elapsed time, distance and a stop button. */
 export function TrackerChip() {
   const recording = useTools((s) => s.recording);
   const stopTrack = useTools((s) => s.stopTrack);
@@ -21,7 +21,7 @@ export function TrackerChip() {
       <span>{formatDuration(Date.now() - recording.startedAt)}</span>
       <span>{formatDistance(recording.distance)}</span>
       <button className="text-btn" onClick={() => void stopTrack()}>
-        Stop
+        End hunt
       </button>
     </div>
   );

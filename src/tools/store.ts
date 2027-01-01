@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { distance, pathLength, type LngLat } from '../map/geo';
+import { distance, type LngLat } from '../map/geo';
+import { GAP_MS, clearActiveHunt, loadActiveHunt, saveActiveHunt, segmentsOf, type ActiveHunt } from './hunt';
 import { deletePhoto, savePhoto } from '../photos/photoDb';
 import { makeThumbnail } from '../photos/thumbnail';
 import * as db from './db';
@@ -12,11 +13,7 @@ const TRACK_MIN_STEP_M = 4;
 
 export type WaypointPatch = Partial<Pick<Waypoint, 'name' | 'icon' | 'notes' | 'position'>>;
 
-interface Recording {
-  startedAt: number;
-  points: TrackPoint[];
-  distance: number;
-}
+type Recording = ActiveHunt;
 
 interface ToolsState {
   loaded: boolean;
@@ -54,6 +51,16 @@ interface ToolsState {
   renameTrack(id: string, name: string): Promise<void>;
 }
 
+/** Standing-still fixes only refresh the 'still recording' time: save those at most every 5 s. */
+let lastSave = 0;
+function persistSoon(get: () => { recording: Recording | null }) {
+  const t = Date.now();
+  if (t - lastSave < 5000) return;
+  lastSave = t;
+  const rec = get().recording;
+  if (rec) saveActiveHunt(rec);
+}
+
 const now = () => new Date().toISOString();
 const newId = () => crypto.randomUUID();
 const byNewest = <T extends { createdAt: string }>(a: T, b: T) => b.createdAt.localeCompare(a.createdAt);
@@ -75,6 +82,8 @@ export const useTools = create<ToolsState>((set, get) => ({
       waypoints: waypoints.sort(byNewest),
       shapes: shapes.sort(byNewest),
       tracks: tracks.sort((a, b) => b.startedAt - a.startedAt),
+      // A hunt that was running when the app closed picks up where it left off.
+      recording: get().recording ?? loadActiveHunt(),
     });
   },
 
@@ -205,30 +214,45 @@ export const useTools = create<ToolsState>((set, get) => ({
 
   startTrack() {
     if (get().recording) return;
-    set({ recording: { startedAt: Date.now(), points: [], distance: 0 } });
+    const rec: Recording = { startedAt: Date.now(), points: [], distance: 0, lastFixAt: null };
+    set({ recording: rec });
+    saveActiveHunt(rec);
   },
 
   addFix({ lngLat, accuracy, altitude, time }) {
     const rec = get().recording;
     if (!rec || accuracy > TRACK_MAX_ACCURACY_M) return;
     const last = rec.points[rec.points.length - 1];
-    const step = last ? distance(last.lngLat, lngLat) : 0;
-    if (last && step < TRACK_MIN_STEP_M) return;
-    set({ recording: { ...rec, points: [...rec.points, { lngLat, time, altitude }], distance: rec.distance + step } });
+    // Silence longer than GAP_MS means nothing was recorded. Start a new piece; never draw or count the jump.
+    const since = rec.lastFixAt ?? (last ? last.time : null);
+    const gap = !!last && since != null && time - since > GAP_MS;
+    const step = last && !gap ? distance(last.lngLat, lngLat) : 0;
+    if (last && !gap && step < TRACK_MIN_STEP_M) {
+      // Standing still: no new point, but the phone is clearly still recording.
+      set({ recording: { ...rec, lastFixAt: time } });
+      persistSoon(get);
+      return;
+    }
+    const point: TrackPoint = gap ? { lngLat, time, altitude, gap: true } : { lngLat, time, altitude };
+    const next = { ...rec, points: [...rec.points, point], distance: rec.distance + step, lastFixAt: time };
+    set({ recording: next });
+    saveActiveHunt(next); // a new point is a step the hunter took: always keep it
   },
 
   async stopTrack() {
     const rec = get().recording;
     set({ recording: null });
+    clearActiveHunt();
     if (!rec || rec.points.length < 2) return null;
     const started = new Date(rec.startedAt);
     const track: Track = {
       id: newId(),
-      name: `Track ${started.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${started.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`,
+      name: `Hunt ${started.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${started.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`,
       points: rec.points,
       startedAt: rec.startedAt,
       endedAt: Date.now(),
-      distance: pathLength(rec.points.map((p) => p.lngLat)),
+      distance: rec.distance,
+      gapCount: Math.max(0, segmentsOf(rec.points).length - 1),
     };
     await db.put('tracks', track);
     set({ tracks: [track, ...get().tracks] });
@@ -262,5 +286,13 @@ function readBytes(file: Blob): Promise<ArrayBuffer> {
     r.onload = () => resolve(r.result as ArrayBuffer);
     r.onerror = () => reject(r.error);
     r.readAsArrayBuffer(file);
+  });
+}
+
+// Phones freeze or close a hidden page without warning: write the running hunt down the moment it is hidden.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    const rec = useTools.getState().recording;
+    if (document.visibilityState === 'hidden' && rec) saveActiveHunt(rec);
   });
 }

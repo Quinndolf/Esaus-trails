@@ -42,8 +42,8 @@ export function ToolsSheet({ open, onClose, onPhotos, onMarkLocation, onSaved, o
     { id: 'line', name: 'Draw line', hint: 'Routes, fence lines', run: pick(() => setMode('draw-line')) },
     { id: 'area', name: 'Draw area', hint: 'Plots, fields, acreage', run: pick(() => setMode('draw-area')) },
     recording
-      ? { id: 'track', name: 'Stop tracker', hint: 'Save the route', run: pick(() => void stopTrack()), live: true }
-      : { id: 'track', name: 'Tracker', hint: 'Record your route', run: pick(startTrack) },
+      ? { id: 'track', name: 'End hunt', hint: 'Stop tracking and save the route', run: pick(() => void stopTrack()), live: true }
+      : { id: 'track', name: 'Begin hunt', hint: 'Track your route, time and elevation', run: pick(startTrack) },
     { id: 'gotone', name: 'Got one', hint: 'Tagging and check-in steps', run: onGotOne },
     { id: 'journal', name: 'Hunt journal', hint: 'Past hunts and debriefs', run: onJournal },
     { id: 'done', name: 'Done hunting', hint: 'Did you snag anything?', run: pick(onDone) },
