@@ -7,7 +7,7 @@ import { useTools } from '../tools/store';
 import { BottomSheet } from '../ui/BottomSheet';
 import { TrashIcon } from '../ui/icons';
 import { buildMarks, countByKind, filterMarks, type MarkFilter, type MarkItem } from './model';
-import { buildExport, shareExport } from './exportMarks';
+import { buildExport, exportToFile, shareFile } from './exportMarks';
 import { useUndoDeletes } from './undo';
 import './marks.css';
 
@@ -121,19 +121,27 @@ export function MarksSheet({ open, onClose, map }: { open: boolean; onClose: () 
   const shown = filterMarks(all, filter, query);
 
   const [withPhotos, setWithPhotos] = useState(true);
-  const [shareState, setShareState] = useState<'idle' | 'working' | 'shared' | 'saved' | 'error'>('idle');
+  const [shareState, setShareState] = useState<'idle' | 'working' | 'ready' | 'shared' | 'saved' | 'error'>('idle');
+  const [file, setFile] = useState<File | null>(null);
   const total = waypoints.length + pins.length + tracks.length + shapes.length;
 
-  /** Bundles everything into one file and hands it to the phone's share sheet. Nothing is sent until the hunter picks where. */
-  const share = async () => {
+  /** Step 1: pack everything into one file (slow when photos are included). */
+  const pack = async () => {
     setShareState('working');
     try {
       const data = await buildExport({ waypoints, pins, tracks, shapes }, { photos: withPhotos });
-      const r = await shareExport(data);
-      setShareState(r === 'cancelled' ? 'idle' : r);
+      setFile(exportToFile(data));
+      setShareState('ready');
     } catch {
       setShareState('error');
     }
+  };
+
+  /** Step 2: a fresh tap opens the share sheet. Nothing is sent until the hunter picks where. */
+  const send = async () => {
+    if (!file) return;
+    const r = await shareFile(file);
+    if (r !== 'cancelled') setShareState(r);
   };
 
   const jump = (m: MarkItem) => {
@@ -161,11 +169,17 @@ export function MarksSheet({ open, onClose, map }: { open: boolean; onClose: () 
       </ul>
       {!shown.length && <p className="hint">{all.length ? 'Nothing matches.' : 'Marks, photos, tracks and shapes you make will show up here.'}</p>}
       <div className="mark-share" data-testid="mark-share">
-        <button className="primary-btn" disabled={!total || shareState === 'working'} onClick={share} data-testid="mark-share-btn">
-          {shareState === 'working' ? 'Packing…' : 'Share my marks'}
-        </button>
+        {shareState === 'ready' && file ? (
+          <button className="primary-btn" onClick={send} data-testid="mark-send-btn">
+            Send file ({(file.size / 1024 / 1024).toFixed(1)} MB)
+          </button>
+        ) : (
+          <button className="primary-btn" disabled={!total || shareState === 'working'} onClick={pack} data-testid="mark-share-btn">
+            {shareState === 'working' ? 'Packing…' : 'Share my marks'}
+          </button>
+        )}
         <label className="hint">
-          <input type="checkbox" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} /> Include photos (small copies)
+          <input type="checkbox" checked={withPhotos} onChange={(e) => { setWithPhotos(e.target.checked); setFile(null); setShareState('idle'); }} /> Include photos (small copies)
         </label>
         {shareState === 'shared' && <p className="hint">Shared.</p>}
         {shareState === 'saved' && <p className="hint">Saved as a file in your downloads. Send it from there.</p>}

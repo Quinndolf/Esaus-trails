@@ -27,7 +27,7 @@ export interface MarksExport {
   counts: { waypoints: number; photos: number; tracks: number; shapes: number; images: number };
   /** All coordinates are [longitude, latitude] in degrees. */
   waypoints: Waypoint[];
-  photoPins: (PhotoPin & { imageFile: string | null })[];
+  photoPins: (Omit<PhotoPin, 'position' | 'upload'> & { position: [number, number]; imageFile: string | null })[];
   tracks: { id: string; name: string; startedAt: string; endedAt: string; distanceM: number; points: [number, number, number, number | null][] }[];
   shapes: Shape[];
   /** photoId -> small JPEG as a data: URL. Empty when photos were left out. */
@@ -75,7 +75,7 @@ export async function buildExport(src: ExportSource, opts: { photos: boolean }, 
     exportedAt: now.toISOString(),
     counts: { waypoints: src.waypoints.length, photos: src.pins.length, tracks: src.tracks.length, shapes: src.shapes.length, images: Object.keys(images).length },
     waypoints: src.waypoints,
-    photoPins: src.pins.map((p) => ({ ...p, imageFile: images[p.photoId] ? p.photoId : null })),
+    photoPins: src.pins.map(({ upload: _u, position, ...p }) => ({ ...p, position: [position.lng, position.lat] as [number, number], imageFile: images[p.photoId] ? p.photoId : null })),
     tracks: src.tracks.map((t) => ({
       id: t.id,
       name: t.name,
@@ -91,12 +91,18 @@ export async function buildExport(src: ExportSource, opts: { photos: boolean }, 
 
 export const exportFileName = (now = new Date()) => `esau-marks-${now.toISOString().slice(0, 10)}.json`;
 
+export function exportToFile(data: MarksExport, now = new Date()): File {
+  return new File([JSON.stringify(data)], exportFileName(now), { type: 'application/json' });
+}
+
 export type ShareResult = 'shared' | 'saved' | 'cancelled';
 
-/** Opens the phone's share sheet with the file; where that isn't available, downloads it. */
-export async function shareExport(data: MarksExport, now = new Date()): Promise<ShareResult> {
-  const name = exportFileName(now);
-  const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
+/**
+ * Opens the phone's share sheet with an already-built file; where that isn't
+ * available, downloads it. Call this straight from a tap: phones refuse the
+ * share sheet if slow work (building the file) came between the tap and here.
+ */
+export async function shareFile(file: File): Promise<ShareResult> {
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   if (nav.share && nav.canShare?.({ files: [file] })) {
     try {
@@ -110,7 +116,7 @@ export async function shareExport(data: MarksExport, now = new Date()): Promise<
   const url = URL.createObjectURL(file);
   const a = document.createElement('a');
   a.href = url;
-  a.download = name;
+  a.download = file.name;
   document.body.append(a);
   a.click();
   a.remove();

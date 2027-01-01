@@ -17,7 +17,7 @@ describe('buildExport', () => {
     const out = await buildExport({ waypoints: [wp], pins: [pin], tracks: [track], shapes: [] }, { photos: false });
     expect(out.format).toBe('esaus-trails-marks');
     expect(out.counts).toMatchObject({ waypoints: 1, photos: 1, tracks: 1, images: 0 });
-    expect(out.photoPins[0]).toMatchObject({ name: 'Rub line', notes: 'fresh', tags: ['rub'], imageFile: null });
+    expect(out.photoPins[0]).toMatchObject({ name: 'Rub line', notes: 'fresh', tags: ['rub'], position: [-85.5, 37.1], imageFile: null });
     expect(out.tracks[0].points[0]).toEqual([-85.5, 37.3, 1000, 5]);
     expect(out.tracks[0].distanceM).toBe(124);
     expect(out.images).toEqual({});
