@@ -9,6 +9,7 @@ import { usePhotoUrl } from '../usePhotoUrl';
 const SOURCE_LABEL: Record<PhotoPin['source'], string> = {
   exif: 'From photo GPS',
   'device-gps': 'From your GPS when taken',
+  'hunt-route': 'From your hunt route at that time',
   manual: 'Placed by hand',
 };
 

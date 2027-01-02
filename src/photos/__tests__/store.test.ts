@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { _resetDbForTests, getPhoto, listPins } from '../photoDb';
 import { normalizeTags, usePhotoPins } from '../store';
 import { setPhotoUploader } from '../upload';
+import { useTools } from '../../tools/store';
 import { jpegFile } from './fixtures';
 
 const initial = usePhotoPins.getState();
@@ -13,6 +14,33 @@ beforeEach(async () => {
   localStorage.clear();
   setPhotoUploader(null);
   usePhotoPins.setState({ ...initial, pins: [], pending: null, selectedPinId: null, uploadEnabled: false });
+});
+
+describe('hunt route suggestion', () => {
+  const takenLocal = '2026:11:08 06:42:10';
+  const t = new Date('2026-11-08T06:42:10').getTime();
+  const track = (points: { time: number; lngLat: [number, number]; gap?: boolean }[]) => ({
+    id: 't', name: 'Hunt', startedAt: points[0]!.time, endedAt: points.at(-1)!.time, distance: 0,
+    points: points.map((p) => ({ ...p, altitude: null })),
+  });
+
+  it('suggests the route spot for a picture with no location, and never places it by itself', async () => {
+    useTools.setState({ tracks: [track([{ time: t - 60_000, lngLat: [-85, 37] }, { time: t + 60_000, lngLat: [-85, 37.002] }])], recording: null } as any);
+    const r = await usePhotoPins.getState().addPhoto(jpegFile({ takenAt: takenLocal }));
+    expect(r.kind).toBe('needs-location');
+    expect(usePhotoPins.getState().pending?.routeSuggestion?.lat).toBeCloseTo(37.001, 4);
+    const pin = await usePhotoPins.getState().placePending({ lng: -85, lat: 37.001 }, 'hunt-route');
+    expect(pin?.source).toBe('hunt-route');
+  });
+
+  it('offers nothing across a recording gap, or when the picture has its own location', async () => {
+    useTools.setState({ tracks: [track([{ time: t - 600_000, lngLat: [-85, 37] }, { time: t + 600_000, lngLat: [-85.1, 37.1], gap: true }])], recording: null } as any);
+    await usePhotoPins.getState().addPhoto(jpegFile({ takenAt: takenLocal }));
+    expect(usePhotoPins.getState().pending?.routeSuggestion).toBeUndefined();
+    await usePhotoPins.getState().cancelPending();
+    const own = await usePhotoPins.getState().addPhoto(jpegFile({ lat: 37.8, lng: -85.7, takenAt: takenLocal }));
+    expect(own.kind).toBe('placed');
+  });
 });
 
 describe('photo pin store', () => {

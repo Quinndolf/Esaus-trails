@@ -1,5 +1,7 @@
 import { create } from 'zustand';
+import { useTools } from '../tools/store';
 import { readPhotoMeta } from './exif';
+import { spotFromRoute } from './routeMatch';
 import * as photoDb from './photoDb';
 import { makeThumbnail } from './thumbnail';
 import { getPhotoUploader } from './upload';
@@ -74,7 +76,14 @@ export const usePhotoPins = create<PhotoPinState>((set, get) => ({
       return { kind: 'placed', pin: await commitPin(photoId, file.name, withAlt, opts.devicePosition, 'device-gps') };
     }
 
-    const pending: PendingPhoto = { photoId, fileName: file.name, meta };
+    // No location in the picture: if a recorded hunt covers the moment it was taken, suggest that spot.
+    let routeSuggestion: PendingPhoto['routeSuggestion'];
+    if (meta.takenAt) {
+      const { tracks, recording } = useTools.getState();
+      const routes = [...tracks.map((t) => t.points), ...(recording ? [recording.points] : [])];
+      routeSuggestion = spotFromRoute(Date.parse(meta.takenAt), routes) ?? undefined;
+    }
+    const pending: PendingPhoto = { photoId, fileName: file.name, meta, routeSuggestion };
     set({ pending });
     return { kind: 'needs-location', pending };
   },
