@@ -21,6 +21,11 @@ export function AddPhotoButton({ className = 'fab' }: { className?: string }) {
               Browse files (keeps location)
             </button>
           )}
+          {isAndroid() && (
+            <button type="button" role="menuitem" onClick={picker.chooseZip}>
+              From a zip (keeps location)
+            </button>
+          )}
         </div>
       )}
       <button

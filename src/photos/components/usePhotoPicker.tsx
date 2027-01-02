@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { usePhotoPins } from '../store';
+import { expandZips } from '../unzip';
 import type { LngLat } from '../types';
 
 interface DeviceFix {
@@ -37,6 +38,8 @@ export interface PhotoPicker {
   chooseFromRoll(): void;
   /** Opens the phone's file browser instead of its photo picker; on Android that can keep the photo's location. */
   browseFiles(): void;
+  /** Pick a zip of pictures made by the phone's file app. The pictures inside keep their location. */
+  chooseZip(): void;
   busy: boolean;
   /** Hidden file inputs; render these somewhere that stays mounted while a photo is being added. */
   inputs: ReactNode;
@@ -53,13 +56,14 @@ export function usePhotoPicker(onPicked?: () => void): PhotoPicker {
   const cameraInput = useRef<HTMLInputElement>(null);
   const rollInput = useRef<HTMLInputElement>(null);
   const browseInput = useRef<HTMLInputElement>(null);
+  const zipInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
   async function handleFiles(input: HTMLInputElement, capturedNow: boolean) {
     // Copy before clearing: the FileList is live and empties with the input.
     // Copy the bytes into memory right away: on some phones the picked file points at a temporary copy that can
     // stop being readable once the input is cleared or the page changes, and that looks like "no location".
-    const files = await Promise.all(Array.from(input.files ?? []).map(snapshotFile));
+    const files = await expandZips(await Promise.all(Array.from(input.files ?? []).map(snapshotFile)));
     input.value = '';
     if (!files.length) return;
     onPicked?.();
@@ -86,6 +90,7 @@ export function usePhotoPicker(onPicked?: () => void): PhotoPicker {
     takePhoto: () => cameraInput.current?.click(),
     chooseFromRoll: () => rollInput.current?.click(),
     browseFiles: () => browseInput.current?.click(),
+    chooseZip: () => zipInput.current?.click(),
     busy,
     inputs: (
       <>
@@ -106,6 +111,7 @@ export function usePhotoPicker(onPicked?: () => void): PhotoPicker {
           onChange={(e) => void handleFiles(e.currentTarget, false)}
         />
         <input ref={browseInput} type="file" accept={FILE_BROWSER_ACCEPT} multiple hidden onChange={(e) => void handleFiles(e.currentTarget, false)} />
+        <input ref={zipInput} type="file" accept=".zip,application/zip" hidden onChange={(e) => void handleFiles(e.currentTarget, false)} />
       </>
     ),
   };

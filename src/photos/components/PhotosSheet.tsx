@@ -32,6 +32,11 @@ export function PhotosSheet({ open, onClose, onPick }: Props) {
               Browse files
             </button>
           )}
+          {isAndroid() && (
+            <button type="button" onClick={picker.chooseZip} disabled={picker.busy}>
+              From a zip
+            </button>
+          )}
         </div>
         <PhotoList
           onPick={(pin) => {

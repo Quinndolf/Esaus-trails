@@ -3,6 +3,7 @@ import { signFits } from '../../esau/species';
 import { useEsau } from '../../esau/ui/store';
 import { metersToFeet } from '../../map/geo';
 import { FILE_BROWSER_ACCEPT, isAndroid } from '../../photos/components/usePhotoPicker';
+import { expandZips } from '../../photos/unzip';
 import { PhotoDetailsCard } from '../../photos/PhotoDetailsCard';
 import { usePhotoUrl } from '../../photos/usePhotoUrl';
 import { BottomSheet } from '../../ui/BottomSheet';
@@ -28,6 +29,7 @@ function Editor({ wp }: { wp: Waypoint }) {
   const camera = useRef<HTMLInputElement>(null);
   const roll = useRef<HTMLInputElement>(null);
   const browse = useRef<HTMLInputElement>(null);
+  const zip = useRef<HTMLInputElement>(null);
 
   const saveText = () => {
     if (name !== wp.name || notes !== wp.notes) void updateWaypoint(wp.id, { name: name.trim() || wp.name, notes });
@@ -37,7 +39,7 @@ function Editor({ wp }: { wp: Waypoint }) {
     selectWaypoint(null);
   };
   const onFiles = async (input: HTMLInputElement) => {
-    const files = Array.from(input.files ?? []);
+    const files = await expandZips(Array.from(input.files ?? []));
     input.value = '';
     setPhotoError(null);
     for (const f of files) {
@@ -97,8 +99,14 @@ function Editor({ wp }: { wp: Waypoint }) {
             Browse files
           </button>
         )}
+        {isAndroid() && (
+          <button className="wp-photo-add" onClick={() => zip.current?.click()}>
+            From a zip
+          </button>
+        )}
         <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onFiles(e.currentTarget)} />
         <input ref={roll} type="file" accept="image/*" multiple hidden onChange={(e) => void onFiles(e.currentTarget)} />
+        <input ref={zip} type="file" accept=".zip,application/zip" hidden onChange={(e) => void onFiles(e.currentTarget)} />
         <input ref={browse} type="file" accept={FILE_BROWSER_ACCEPT} multiple hidden onChange={(e) => void onFiles(e.currentTarget)} />
       </div>
       {photoError && (
