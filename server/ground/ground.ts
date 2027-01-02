@@ -6,7 +6,7 @@ import { exportSize, fetchCrops, fetchGreenness } from "./vegetation";
 import { fetchSoilNote } from "./soil";
 import { fetchRecentNdviNote } from "./sentinel";
 import { fetchCropHistoryNote } from "./cropHistory";
-import { fetchClimateNote } from "./climate";
+import { fetchClimate } from "./climate";
 
 /**
  * Builds the GroundGrid Esau reads, from public sources with no API key:
@@ -356,7 +356,7 @@ async function buildTerrain(b: Bbox, cols: number, rows: number, f: Fetch, retry
   let demNote = "Elevation: Copernicus 90 m DEM via Open-Meteo, so small benches and creek banks can be smoothed out.";
   let cacheable = true;
   let retryLater = false;
-  const [elevationM, cover, crop, greenness, soilNote, satNote, cropHistNote, climateNote] = await Promise.all([
+  const [elevationM, cover, crop, greenness, soilNote, satNote, cropHistNote] = await Promise.all([
     fetchElevationWithSource(b, f, cols, rows, { retryDelayMs }).then((r) => {
       if (r.retryLater) retryLater = true;
       if (r.source === "3dep") demNote = "Elevation: USGS 3DEP, about 10 m, so benches, saddles and draws show.";
@@ -383,12 +383,10 @@ async function buildTerrain(b: Bbox, cols: number, rows: number, f: Fetch, retry
     fetchSoilNote(b, f),
     fetchRecentNdviNote(b, f),
     fetchCropHistoryNote(b, (box, year) => fetchCrops(box, f, 16, 16, year)),
-    fetchClimateNote(b, f),
   ]);
   if (soilNote) notes.push(soilNote);
   if (satNote) notes.push(satNote);
   if (cropHistNote) notes.push(cropHistNote);
-  if (climateNote) notes.push(climateNote);
   // A 3DEP blip is not pinned for the life of the process; the coarser DEM is kept for a minute so a quiet Open-Meteo isn't hit on every tap.
   return { terrain: { elevationM, cover, crop, greenness, notes: [demNote, ...notes], ...(retryLater && cacheable ? { expiresAt: Date.now() + DEP_BREAKER_MS } : {}) }, cacheable };
 }
@@ -423,7 +421,9 @@ export async function buildGroundBbox(b: Bbox, cols: number, rows: number, opts:
   const fc = await (opts.forecast ?? defaultForecast)(midLat, midLng, now);
   const hours = toWeatherHours(fc.hours, now);
   if (!hours.length) throw new Error("forecast had no future hours");
-  const notes = fc.stale ? [...terrain.notes, "Weather is an older cached forecast; the phone may be out of service."] : terrain.notes;
+  // Rain history is read here, not inside the cached terrain, so a fresh soaking shows up within hours.
+  const climate = await fetchClimate(b, f, now);
+  const notes = [...terrain.notes, ...(climate.note ? [climate.note] : []), ...(fc.stale ? ["Weather is an older cached forecast; the phone may be out of service."] : [])];
 
   return {
     ...b,
@@ -434,6 +434,7 @@ export async function buildGroundBbox(b: Bbox, cols: number, rows: number, opts:
     crop: terrain.crop,
     ...(terrain.greenness ? { greenness: terrain.greenness } : {}),
     weather: { source: fc.source, hours },
+    ...(climate.wetness > 0 ? { wetness: climate.wetness } : {}),
     notes,
   };
 }

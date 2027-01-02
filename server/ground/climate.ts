@@ -42,21 +42,37 @@ export function climateLine(d: Daily | null | undefined, today: string): string 
   return `Weather history (Open-Meteo, as of ${today}): ${parts.join("; ")}.${tail}`;
 }
 
+/** 0-1: how soaked the ground is. The last 3 days count fully, days 4 to 7 count half; 50 mm (about 2 in) is a full soaking. */
+export function wetnessFrom(d: Daily | null | undefined): number {
+  const rain = d?.precipitation_sum;
+  if (!Array.isArray(rain) || rain.length < 7) return 0;
+  const n = rain.length;
+  const mm = (i: number) => (Number.isFinite(rain[i]) ? (rain[i] as number) : 0);
+  let w = 0;
+  for (let i = n - 3; i < n; i++) w += mm(i);
+  for (let i = n - 7; i < n - 3; i++) w += mm(i) * 0.5;
+  return Math.round(Math.min(1, w / 50) * 100) / 100;
+}
+
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 // One land, many taps: keep each answer for 6 hours so the free archive isn't asked again on every tap.
-const cache = new Map<string, { at: number; note: string | null }>();
+const cache = new Map<string, { at: number; note: string | null; wetness: number }>();
 
 export async function fetchClimateNote(b: Box, f: Fetch, now = new Date()): Promise<string | null> {
-  const key = `${((b.north + b.south) / 2).toFixed(2)},${((b.east + b.west) / 2).toFixed(2)}`;
-  const hit = cache.get(key);
-  if (hit && now.getTime() - hit.at < 6 * 3600 * 1000) return hit.note;
-  const note = await read(b, f, now);
-  if (note) cache.set(key, { at: now.getTime(), note });
-  return note;
+  return (await fetchClimate(b, f, now)).note;
 }
 
-async function read(b: Box, f: Fetch, now: Date): Promise<string | null> {
+export async function fetchClimate(b: Box, f: Fetch, now = new Date()): Promise<{ note: string | null; wetness: number }> {
+  const key = `${((b.north + b.south) / 2).toFixed(2)},${((b.east + b.west) / 2).toFixed(2)}`;
+  const hit = cache.get(key);
+  if (hit && now.getTime() - hit.at < 6 * 3600 * 1000) return hit;
+  const got = await read(b, f, now);
+  if (got.note) cache.set(key, { at: now.getTime(), ...got });
+  return got;
+}
+
+async function read(b: Box, f: Fetch, now: Date): Promise<{ note: string | null; wetness: number }> {
   try {
     const end = new Date(now.getTime() - 2 * 86400000); // the archive trails real time by a couple of days
     const start = new Date(end.getTime() - YEARS * 365 * 86400000);
@@ -66,10 +82,10 @@ async function read(b: Box, f: Fetch, now: Date): Promise<string | null> {
       `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lng}` +
       `&start_date=${iso(start)}&end_date=${iso(end)}&daily=precipitation_sum&precipitation_unit=mm&timezone=auto`;
     const res = await Promise.race([f(url, { headers: { "user-agent": "esaus-trails (hunting map)" } }), new Promise<null>((r) => setTimeout(() => r(null), 5000))]);
-    if (!res || !res.ok) return null;
+    if (!res || !res.ok) return { note: null, wetness: 0 };
     const body = (await res.json()) as { daily?: Daily };
-    return climateLine(body.daily, iso(end));
+    return { note: climateLine(body.daily, iso(end)), wetness: wetnessFrom(body.daily) };
   } catch {
-    return null;
+    return { note: null, wetness: 0 };
   }
 }

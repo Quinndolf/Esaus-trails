@@ -14435,15 +14435,25 @@ function climateLine(d, today) {
   if (last3 >= HEAVY_MM) tail = " It just soaked this ground: creeks run high, low spots are mud, and deer move off the wet bottoms and crossings.";
   return `Weather history (Open-Meteo, as of ${today}): ${parts.join("; ")}.${tail}`;
 }
+function wetnessFrom(d) {
+  const rain = d?.precipitation_sum;
+  if (!Array.isArray(rain) || rain.length < 7) return 0;
+  const n = rain.length;
+  const mm = (i) => Number.isFinite(rain[i]) ? rain[i] : 0;
+  let w = 0;
+  for (let i = n - 3; i < n; i++) w += mm(i);
+  for (let i = n - 7; i < n - 3; i++) w += mm(i) * 0.5;
+  return Math.round(Math.min(1, w / 50) * 100) / 100;
+}
 var iso = (d) => d.toISOString().slice(0, 10);
 var cache = /* @__PURE__ */ new Map();
-async function fetchClimateNote(b, f, now = /* @__PURE__ */ new Date()) {
+async function fetchClimate(b, f, now = /* @__PURE__ */ new Date()) {
   const key = `${((b.north + b.south) / 2).toFixed(2)},${((b.east + b.west) / 2).toFixed(2)}`;
   const hit = cache.get(key);
-  if (hit && now.getTime() - hit.at < 6 * 3600 * 1e3) return hit.note;
-  const note = await read2(b, f, now);
-  if (note) cache.set(key, { at: now.getTime(), note });
-  return note;
+  if (hit && now.getTime() - hit.at < 6 * 3600 * 1e3) return hit;
+  const got = await read2(b, f, now);
+  if (got.note) cache.set(key, { at: now.getTime(), ...got });
+  return got;
 }
 async function read2(b, f, now) {
   try {
@@ -14453,11 +14463,11 @@ async function read2(b, f, now) {
     const lng = ((b.east + b.west) / 2).toFixed(3);
     const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lng}&start_date=${iso(start)}&end_date=${iso(end)}&daily=precipitation_sum&precipitation_unit=mm&timezone=auto`;
     const res = await Promise.race([f(url, { headers: { "user-agent": "esaus-trails (hunting map)" } }), new Promise((r) => setTimeout(() => r(null), 5e3))]);
-    if (!res || !res.ok) return null;
+    if (!res || !res.ok) return { note: null, wetness: 0 };
     const body = await res.json();
-    return climateLine(body.daily, iso(end));
+    return { note: climateLine(body.daily, iso(end)), wetness: wetnessFrom(body.daily) };
   } catch {
-    return null;
+    return { note: null, wetness: 0 };
   }
 }
 
@@ -14717,7 +14727,7 @@ async function buildTerrain(b, cols, rows, f, retryDelayMs) {
   let demNote = "Elevation: Copernicus 90 m DEM via Open-Meteo, so small benches and creek banks can be smoothed out.";
   let cacheable = true;
   let retryLater = false;
-  const [elevationM, cover, crop, greenness, soilNote, satNote, cropHistNote, climateNote] = await Promise.all([
+  const [elevationM, cover, crop, greenness, soilNote, satNote, cropHistNote] = await Promise.all([
     fetchElevationWithSource(b, f, cols, rows, { retryDelayMs }).then((r) => {
       if (r.retryLater) retryLater = true;
       if (r.source === "3dep") demNote = "Elevation: USGS 3DEP, about 10 m, so benches, saddles and draws show.";
@@ -14742,13 +14752,11 @@ async function buildTerrain(b, cols, rows, f, retryDelayMs) {
     }),
     fetchSoilNote(b, f),
     fetchRecentNdviNote(b, f),
-    fetchCropHistoryNote(b, (box, year) => fetchCrops(box, f, 16, 16, year)),
-    fetchClimateNote(b, f)
+    fetchCropHistoryNote(b, (box, year) => fetchCrops(box, f, 16, 16, year))
   ]);
   if (soilNote) notes.push(soilNote);
   if (satNote) notes.push(satNote);
   if (cropHistNote) notes.push(cropHistNote);
-  if (climateNote) notes.push(climateNote);
   return { terrain: { elevationM, cover, crop, greenness, notes: [demNote, ...notes], ...retryLater && cacheable ? { expiresAt: Date.now() + DEP_BREAKER_MS } : {} }, cacheable };
 }
 async function buildGroundBbox(b, cols, rows, opts = {}) {
@@ -14780,7 +14788,8 @@ async function buildGroundBbox(b, cols, rows, opts = {}) {
   const fc = await (opts.forecast ?? defaultForecast)(midLat, midLng, now);
   const hours = toWeatherHours(fc.hours, now);
   if (!hours.length) throw new Error("forecast had no future hours");
-  const notes = fc.stale ? [...terrain.notes, "Weather is an older cached forecast; the phone may be out of service."] : terrain.notes;
+  const climate = await fetchClimate(b, f, now);
+  const notes = [...terrain.notes, ...climate.note ? [climate.note] : [], ...fc.stale ? ["Weather is an older cached forecast; the phone may be out of service."] : []];
   return {
     ...b,
     cols,
@@ -14790,6 +14799,7 @@ async function buildGroundBbox(b, cols, rows, opts = {}) {
     crop: terrain.crop,
     ...terrain.greenness ? { greenness: terrain.greenness } : {},
     weather: { source: fc.source, hours },
+    ...climate.wetness > 0 ? { wetness: climate.wetness } : {},
     notes
   };
 }

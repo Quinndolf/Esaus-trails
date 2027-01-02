@@ -41,6 +41,8 @@ export interface GroundGrid {
   /** USFS forest type group per cell (500 = oak-hickory). Absent until that raster is wired. */
   forestType?: number[];
   weather: { source: string; hours: WeatherHour[] };
+  /** 0-1: how soaked the ground is from the last week of rain (0 = dry or unknown, 1 = a hard soaking). Wet bottoms and crossings are used less. */
+  wetness?: number;
   notes?: string[];
 }
 
