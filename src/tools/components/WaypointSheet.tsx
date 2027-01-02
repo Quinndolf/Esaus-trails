@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { signFits } from '../../esau/species';
 import { useEsau } from '../../esau/ui/store';
 import { metersToFeet } from '../../map/geo';
+import { FILE_BROWSER_ACCEPT, isAndroid } from '../../photos/components/usePhotoPicker';
 import { PhotoDetailsCard } from '../../photos/PhotoDetailsCard';
 import { usePhotoUrl } from '../../photos/usePhotoUrl';
 import { BottomSheet } from '../../ui/BottomSheet';
@@ -26,6 +27,7 @@ function Editor({ wp }: { wp: Waypoint }) {
   const [photoError, setPhotoError] = useState<string | null>(null);
   const camera = useRef<HTMLInputElement>(null);
   const roll = useRef<HTMLInputElement>(null);
+  const browse = useRef<HTMLInputElement>(null);
 
   const saveText = () => {
     if (name !== wp.name || notes !== wp.notes) void updateWaypoint(wp.id, { name: name.trim() || wp.name, notes });
@@ -90,8 +92,14 @@ function Editor({ wp }: { wp: Waypoint }) {
         <button className="wp-photo-add" onClick={() => roll.current?.click()}>
           From camera roll
         </button>
+        {isAndroid() && (
+          <button className="wp-photo-add" onClick={() => browse.current?.click()}>
+            Browse files
+          </button>
+        )}
         <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onFiles(e.currentTarget)} />
         <input ref={roll} type="file" accept="image/*" multiple hidden onChange={(e) => void onFiles(e.currentTarget)} />
+        <input ref={browse} type="file" accept={FILE_BROWSER_ACCEPT} multiple hidden onChange={(e) => void onFiles(e.currentTarget)} />
       </div>
       {photoError && (
         <p className="hint" role="alert">

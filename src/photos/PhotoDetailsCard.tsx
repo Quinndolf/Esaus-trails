@@ -45,6 +45,7 @@ export function PhotoDetailsCard({ photoId, marker, index }: { photoId: string; 
           <dd>{l.value}</dd>
         </div>
       ))}
+      {details.note && <dd className="hint" style={{ gridColumn: '1 / -1' }}>{details.note}</dd>}
       {weather && (
         <div className="wp-detail-row">
           <dt>Weather then</dt>

@@ -23,9 +23,20 @@ export function getDeviceFix(timeoutMs = 8000): Promise<DeviceFix | null> {
   });
 }
 
+/**
+ * Chrome on Android opens the system photo picker when every accepted type is an image, and Android removes the
+ * location from pictures that picker hands over. Listing one non-image type makes it open the file browser
+ * instead, which hands over the original file. Not every phone behaves the same, so this sits beside the normal
+ * camera roll button rather than replacing it.
+ */
+export const FILE_BROWSER_ACCEPT = 'image/*,application/octet-stream';
+export const isAndroid = () => typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
+
 export interface PhotoPicker {
   takePhoto(): void;
   chooseFromRoll(): void;
+  /** Opens the phone's file browser instead of its photo picker; on Android that can keep the photo's location. */
+  browseFiles(): void;
   busy: boolean;
   /** Hidden file inputs; render these somewhere that stays mounted while a photo is being added. */
   inputs: ReactNode;
@@ -41,6 +52,7 @@ export function usePhotoPicker(onPicked?: () => void): PhotoPicker {
   const addPhoto = usePhotoPins((s) => s.addPhoto);
   const cameraInput = useRef<HTMLInputElement>(null);
   const rollInput = useRef<HTMLInputElement>(null);
+  const browseInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
   async function handleFiles(input: HTMLInputElement, capturedNow: boolean) {
@@ -71,6 +83,7 @@ export function usePhotoPicker(onPicked?: () => void): PhotoPicker {
   return {
     takePhoto: () => cameraInput.current?.click(),
     chooseFromRoll: () => rollInput.current?.click(),
+    browseFiles: () => browseInput.current?.click(),
     busy,
     inputs: (
       <>
@@ -90,6 +103,7 @@ export function usePhotoPicker(onPicked?: () => void): PhotoPicker {
           hidden
           onChange={(e) => void handleFiles(e.currentTarget, false)}
         />
+        <input ref={browseInput} type="file" accept={FILE_BROWSER_ACCEPT} multiple hidden onChange={(e) => void handleFiles(e.currentTarget, false)} />
       </>
     ),
   };

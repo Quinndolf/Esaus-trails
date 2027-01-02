@@ -34,7 +34,11 @@ export function ManualPinPrompt() {
       {thumb && <img className="manual-pin__thumb" src={thumb} alt="" />}
       <div className="manual-pin__body">
         <strong>No location in this photo</strong>
-        <span>Tap the map where you took it.</span>
+        <span>
+          {pending.meta.locationStripped
+            ? 'Your phone removed the location when you picked it. Try "Browse files" to keep it, or tap the map where you took it.'
+            : 'Tap the map where you took it.'}
+        </span>
         {error && <span className="manual-pin__error">{error}</span>}
       </div>
       <div className="manual-pin__actions">

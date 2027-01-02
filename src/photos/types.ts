@@ -18,6 +18,8 @@ export interface PhotoMeta {
   heading: number | null;
   width: number | null;
   height: number | null;
+  /** The photo has a GPS block but it is blank (0,0): the phone's picker removed the location. */
+  locationStripped?: boolean;
 }
 
 /** Where a pin's location came from, so the UI and Esau know how far to trust it. */

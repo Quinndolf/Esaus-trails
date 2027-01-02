@@ -12,6 +12,8 @@ export interface PhotoDetails {
   lines: DetailLine[];
   /** Set when the photo had nothing readable. */
   empty: string | null;
+  /** Extra plain-language note shown under the lines (for example: location removed by the phone). */
+  note?: string | null;
 }
 
 /** Closer than this, the photo spot and the marker are the same place as far as GPS is concerned. */
@@ -43,9 +45,11 @@ export function describePhotoDetails(meta: PhotoMeta, marker: LngLat): PhotoDeta
   if (meta.altitude != null) {
     lines.push({ label: 'Photo elevation', value: `${Math.round(metersToFeet(meta.altitude)).toLocaleString()} ft` });
   }
+  const note = meta.locationStripped ? ' The phone removed this picture\'s location when it was picked. On Android, try "Browse files" to keep it.' : '';
   return {
     lines,
-    empty: lines.length ? null : 'No details saved in this photo. Some phones strip the time and location from pictures.',
+    empty: lines.length ? null : 'No details saved in this photo. Some phones strip the time and location from pictures.' + note,
+    note: lines.length ? note.trim() || null : null,
   };
 }
 
