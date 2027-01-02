@@ -70,3 +70,25 @@ describe('bedding and trails', () => {
     expect(warm.bedding).not.toBe(cold.bedding);
   });
 });
+
+describe('after a soaking rain', () => {
+  const dry = farmHollow();
+  const wet: GroundGrid = { ...dry, wetness: 1 };
+  const share = (g: GroundGrid) => {
+    const m = createMovementModel(g);
+    const h = m.at(at('2026-10-25T12:00:00Z'), hour('', { tempF: 40 }));
+    let low = 0, lowN = 0, rest = 0, restN = 0;
+    for (let i = 0; i < h.corridor.length; i++) {
+      if (m.terrain.drainage[i]! > 0.62) { low += h.corridor[i]!; lowN++; } else { rest += h.corridor[i]!; restN++; }
+    }
+    return lowN && restN ? low / lowN / Math.max(1e-6, rest / restN) : null;
+  };
+  it('leans less on wet bottoms and draws for travel', () => {
+    const a = share(dry)!, b = share(wet)!;
+    expect(a).not.toBeNull(); expect(b).not.toBeNull();
+    expect(b).toBeLessThan(a);
+  });
+  it('changes nothing when wetness is unknown', () => {
+    expect(share({ ...dry })).toBe(share(dry));
+  });
+});

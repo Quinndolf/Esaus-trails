@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { climateLine, fetchClimateNote } from "./climate";
+import { climateLine, fetchClimateNote, wetnessFrom } from "./climate";
 
 const box = { west: -85.52, south: 37.49, east: -85.49, north: 37.51 };
 
@@ -24,6 +24,14 @@ describe("years of weather on the property", () => {
   it("flags a soaking in the last week", () => {
     const d = series(365 * 5, (i) => (i >= 365 * 5 - 3 ? 40 : 2));
     expect(climateLine(d, "2027-01-01")).toMatch(/creeks|soaked|saturated/i);
+  });
+  it("scores how soaked the ground is from the last week of rain", () => {
+    expect(wetnessFrom(series(30, () => 0))).toBe(0);
+    expect(wetnessFrom(series(30, (i) => (i >= 27 ? 25 : 0)))).toBe(1);
+    const mid = wetnessFrom(series(30, (i) => (i === 29 ? 20 : 0)));
+    expect(mid).toBeGreaterThan(0.2);
+    expect(mid).toBeLessThan(0.6);
+    expect(wetnessFrom(null as never)).toBe(0);
   });
   it("says nothing for a short or bad answer", () => {
     expect(climateLine(series(10, () => 1), "2027-01-01")).toBeNull();

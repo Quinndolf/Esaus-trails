@@ -29983,6 +29983,7 @@ function buildStatic(grid) {
     }
   }
   const cost = new Float32Array(n);
+  const wet = Math.min(1, Math.max(0, grid.wetness ?? 0));
   for (let i = 0; i < n; i++) {
     const d = terrain.slopeDeg[i];
     const cc = coverClass(grid.cover[i] ?? 0);
@@ -29996,7 +29997,7 @@ function buildStatic(grid) {
     if (cc.open && !edge[i]) k += 1.5;
     if (edge[i]) k *= 0.46;
     if (saddle[i]) k *= 0.42;
-    if (terrain.drainage[i] > 0.4 && !cc.water) k *= 0.58;
+    if (terrain.drainage[i] > 0.4 && !cc.water) k *= 0.58 + 0.3 * wet;
     if (FOREST2.has(grid.cover[i]) && !edge[i]) k *= 0.86;
     cost[i] = Math.max(0.18, k);
   }
@@ -30137,12 +30138,13 @@ function trailsAndCorridor(grid, s, fl, beds, pins) {
     });
   }
   let top = 1e-3;
+  const wet = Math.min(1, Math.max(0, grid.wetness ?? 0));
   for (let i = 0; i < n; i++) {
     const d = s.terrain.slopeDeg[i];
     if (s.saddle[i] && d < 30) corridor[i] = Math.max(corridor[i], 0.34);
     if (s.edge[i] && d < 28) corridor[i] = Math.max(corridor[i], 0.28);
     if (s.terrain.drainage[i] > 0.62 && !coverClass(grid.cover[i] ?? 0).water && d < 24)
-      corridor[i] = Math.max(corridor[i], 0.32);
+      corridor[i] = Math.max(corridor[i], 0.32 * (1 - 0.5 * wet));
     top = Math.max(top, corridor[i]);
   }
   for (let i = 0; i < n; i++) corridor[i] /= top;
