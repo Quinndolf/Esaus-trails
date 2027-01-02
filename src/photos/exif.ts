@@ -31,9 +31,9 @@ export async function readPhotoMeta(file: Blob): Promise<PhotoMeta> {
       translateValues: true,
     });
   } catch {
-    return { ...EMPTY };
+    return { ...EMPTY, read: readInfo(file, true, false) };
   }
-  if (!raw) return { ...EMPTY };
+  if (!raw) return { ...EMPTY, read: readInfo(file, false, false) };
 
   return {
     position: toPosition(raw.latitude, raw.longitude),
@@ -43,7 +43,12 @@ export async function readPhotoMeta(file: Blob): Promise<PhotoMeta> {
     width: toNumber(raw.ExifImageWidth ?? raw.ImageWidth),
     height: toNumber(raw.ExifImageHeight ?? raw.ImageHeight),
     locationStripped: raw.latitude === 0 && raw.longitude === 0,
+    read: readInfo(file, false, true),
   };
+}
+
+function readInfo(file: Blob, failed: boolean, hadExif: boolean): NonNullable<PhotoMeta['read']> {
+  return { failed, hadExif, bytes: file.size, type: file.type || 'unknown' };
 }
 
 export function toPosition(lat: unknown, lng: unknown): LngLat | null {

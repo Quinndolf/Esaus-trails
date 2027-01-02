@@ -57,7 +57,9 @@ export function usePhotoPicker(onPicked?: () => void): PhotoPicker {
 
   async function handleFiles(input: HTMLInputElement, capturedNow: boolean) {
     // Copy before clearing: the FileList is live and empties with the input.
-    const files = Array.from(input.files ?? []);
+    // Copy the bytes into memory right away: on some phones the picked file points at a temporary copy that can
+    // stop being readable once the input is cleared or the page changes, and that looks like "no location".
+    const files = await Promise.all(Array.from(input.files ?? []).map(snapshotFile));
     input.value = '';
     if (!files.length) return;
     onPicked?.();
@@ -118,4 +120,13 @@ function waitForPendingToClear(): Promise<void> {
       }
     });
   });
+}
+
+async function snapshotFile(file: File): Promise<File> {
+  try {
+    const bytes = await file.arrayBuffer();
+    return new File([bytes], file.name, { type: file.type || 'image/jpeg', lastModified: file.lastModified });
+  } catch {
+    return file;
+  }
 }
