@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fileStateLine } from '../details';
 import { usePhotoPins } from '../store';
 import { usePhotoUrl } from '../usePhotoUrl';
 import { getDeviceFix } from './usePhotoPicker';
@@ -39,6 +40,7 @@ export function ManualPinPrompt() {
             ? 'Your phone removed the location when you picked it. Try "Browse files" to keep it, or tap the map where you took it.'
             : 'Tap the map where you took it.'}
         </span>
+        {fileStateLine(pending.meta) && <span className="manual-pin__diag">{fileStateLine(pending.meta)}</span>}
         {error && <span className="manual-pin__error">{error}</span>}
       </div>
       <div className="manual-pin__actions">

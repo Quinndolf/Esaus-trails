@@ -21,6 +21,24 @@ const SAME_SPOT_M = 30;
 /** Open-Meteo's past_days reaches back this far. */
 export const WEATHER_HISTORY_DAYS = 92;
 
+/** One plain line on what the file really held, so a phone can tell us why a location is missing. */
+export function fileStateLine(meta: PhotoMeta): string | null {
+  const r = meta.read;
+  if (!r) return null;
+  const size = r.bytes >= 1e6 ? `${(r.bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(r.bytes / 1e3))} KB`;
+  const kind = r.type.replace('image/', '').toUpperCase();
+  const what = r.failed
+    ? "the app couldn't read the file"
+    : meta.position
+      ? 'a location was read'
+      : meta.locationStripped
+        ? 'a blank location (the phone removed it)'
+        : r.hadExif
+          ? 'camera details but no location'
+          : 'no camera details at all';
+  return `The file held: ${what} (${kind}, ${size}).`;
+}
+
 export function offsetFromMarker(photo: { lng: number; lat: number }, marker: LngLat): { meters: number } | null {
   const meters = distance([photo.lng, photo.lat], marker);
   return meters > SAME_SPOT_M ? { meters } : null;
@@ -49,7 +67,7 @@ export function describePhotoDetails(meta: PhotoMeta, marker: LngLat): PhotoDeta
   return {
     lines,
     empty: lines.length ? null : 'No details saved in this photo. Some phones strip the time and location from pictures.' + note,
-    note: lines.length ? note.trim() || null : null,
+    note: lines.length ? note.trim() || null : fileStateLine(meta),
   };
 }
 

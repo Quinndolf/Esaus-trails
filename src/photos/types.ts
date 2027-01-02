@@ -20,6 +20,15 @@ export interface PhotoMeta {
   height: number | null;
   /** The photo has a GPS block but it is blank (0,0): the phone's picker removed the location. */
   locationStripped?: boolean;
+  /** What reading the file actually found, so a phone can tell us why there is no location. */
+  read?: {
+    /** The file could not be read at all. */
+    failed: boolean;
+    /** The file carries an EXIF block. */
+    hadExif: boolean;
+    bytes: number;
+    type: string;
+  };
 }
 
 /** Where a pin's location came from, so the UI and Esau know how far to trust it. */

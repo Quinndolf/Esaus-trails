@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { readPhotoMeta, toIso, toPosition } from '../exif';
+import { fileStateLine } from '../details';
 import { jpegFile } from './fixtures';
 
 describe('readPhotoMeta', () => {
@@ -28,6 +29,20 @@ describe('readPhotoMeta', () => {
     const real = await readPhotoMeta(jpegFile({ lat: 37.5, lng: -84.5 }));
     expect(real.locationStripped).toBe(false);
     expect((await readPhotoMeta(jpegFile(null))).locationStripped).toBeFalsy();
+  });
+
+  it('reports what the file held, for the phone to tell us', async () => {
+    const none = await readPhotoMeta(jpegFile(null));
+    expect(none.read).toMatchObject({ failed: false, hadExif: false });
+    expect(fileStateLine(none)).toMatch(/no camera details at all/);
+    const noGps = await readPhotoMeta(jpegFile({ takenAt: '2026:11:08 06:42:10' }));
+    expect(fileStateLine(noGps)).toMatch(/camera details but no location/);
+    const blank = await readPhotoMeta(jpegFile({ lat: 0, lng: 0 }));
+    expect(fileStateLine(blank)).toMatch(/blank location/);
+    const ok = await readPhotoMeta(jpegFile({ lat: 37.5, lng: -84.5 }));
+    expect(fileStateLine(ok)).toMatch(/location was read/);
+    const bad = await readPhotoMeta(new Blob([]) as File);
+    expect(fileStateLine(bad)).toBeTruthy();
   });
 
   it('returns nulls for a photo with no EXIF', async () => {
