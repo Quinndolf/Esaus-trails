@@ -34,6 +34,7 @@ export function analyzeTrack(track: Track): Analysis {
   let meters = 0;
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1]!, b = pts[i]!;
+    if (b.gap) continue; // the phone was not recording: never count the jump
     const d = distance(a.lngLat, b.lngLat);
     const dt = timed(a.time) && timed(b.time) ? (b.time - a.time) / 1000 : NaN;
     if (Number.isFinite(dt) && dt > 0 && d / dt > MAX_SPEED_MPS) continue;
@@ -52,7 +53,7 @@ function findSits(pts: Track["points"]): Sit[] {
     const anchor = pts[i]!;
     if (!timed(anchor.time)) { i++; continue; }
     let j = i;
-    while (j + 1 < pts.length && timed(pts[j + 1]!.time) && distance(anchor.lngLat, pts[j + 1]!.lngLat) * YD_PER_M <= SIT_RADIUS_YD) j++;
+    while (j + 1 < pts.length && timed(pts[j + 1]!.time) && !pts[j + 1]!.gap && distance(anchor.lngLat, pts[j + 1]!.lngLat) * YD_PER_M <= SIT_RADIUS_YD) j++;
     const minutes = (pts[j]!.time - anchor.time) / 60000;
     if (minutes >= SIT_MIN_MIN) {
       sits.push({ lngLat: anchor.lngLat, minutes, start: anchor.time });
@@ -93,4 +94,29 @@ export function scentCrossings(
     }
   }
   return out;
+}
+
+export interface WalkIn {
+  /** When the hunter set out, and where from. */
+  at: number;
+  from: LngLat;
+  /** Compass direction of the walk, from the start straight to the first sit. */
+  headingDeg: number;
+  yards: number;
+  /** True when the wind blew along the walk, carrying scent ahead of the hunter. Null with no wind reading. */
+  scentAhead: boolean | null;
+}
+
+/** How the hunter came in: from where, which way, and whether the wind sent their scent in first. Null without a real walk. */
+export function walkIn(track: Track, windFromDeg: number | null): WalkIn | null {
+  const pts = track.points.filter((p) => p.lngLat.every(Number.isFinite));
+  if (pts.length < 2) return null;
+  const first = pts[0]!;
+  const sit = findSits(pts)[0];
+  const to = sit ? sit.lngLat : pts[pts.length - 1]!.lngLat;
+  const meters = distance(first.lngLat, to);
+  if (meters < 30) return null;
+  const headingDeg = bearing(first.lngLat, to);
+  const scentAhead = windFromDeg == null || !Number.isFinite(windFromDeg) ? null : Math.abs(angleDelta(normalizeBearing(windFromDeg + 180), headingDeg)) <= 45;
+  return { at: first.time, from: first.lngLat, headingDeg: Math.round(headingDeg), yards: Math.round(meters * YD_PER_M), scentAhead };
 }

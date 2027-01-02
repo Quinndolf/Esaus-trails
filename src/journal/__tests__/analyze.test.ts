@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { destination, type LngLat } from "../../map/geo";
 import type { Track, TrackPoint } from "../../tools/types";
-import { analyzeTrack, scentCrossings } from "../analyze";
+import { analyzeTrack, scentCrossings, walkIn } from "../analyze";
 
 const START: LngLat = [-85.7, 36.75];
 const pt = (lngLat: LngLat, sec: number): TrackPoint => ({ lngLat, time: sec * 1000, altitude: null });
@@ -53,5 +53,38 @@ describe("scentCrossings", () => {
   });
   it("flags nothing when the bed is past 150 yd", () => {
     expect(scentCrossings(t, { windFromDeg: () => 270, beds: [destination(START, 90, 300)], trails: [] })).toEqual([]);
+  });
+});
+
+describe("recording gaps", () => {
+  const gapPt = (lngLat: LngLat, sec: number): TrackPoint => ({ ...pt(lngLat, sec), gap: true });
+  it("does not count the jump across a gap as distance", () => {
+    const a = analyzeTrack(track([pt(START, 0), pt(destination(START, 0, 10), 20), gapPt(destination(START, 0, 800), 3600), pt(destination(START, 0, 810), 3620)]));
+    expect(a.distanceYd).toBeLessThan(30);
+  });
+  it("does not stretch a sit across a gap", () => {
+    const still = (base: number, gap: boolean): TrackPoint => (gap ? gapPt(START, base) : pt(START, base));
+    const a = analyzeTrack(track([still(0, false), still(60, false), still(3 * 3600, true), still(3 * 3600 + 60, false)]));
+    expect(a.sits).toEqual([]);
+  });
+});
+
+describe("walkIn", () => {
+  it("reads where and which way the hunter walked in to their first sit, and whether the wind carried scent ahead", () => {
+    const walk = Array.from({ length: 11 }, (_, i) => pt(destination(START, 45, i * 20), i * 20)); // 200 m northeast
+    const end = destination(START, 45, 200);
+    const sit = Array.from({ length: 8 }, (_, i) => pt(end, 200 + i * 60));
+    const w = walkIn(track([...walk, ...sit]), 225); // wind FROM the southwest blows toward the northeast: ahead of the hunter
+    expect(w).not.toBeNull();
+    expect(w!.headingDeg).toBeGreaterThan(40);
+    expect(w!.headingDeg).toBeLessThan(50);
+    expect(w!.yards).toBeGreaterThan(210);
+    expect(w!.scentAhead).toBe(true);
+    expect(walkIn(track([...walk, ...sit]), 45)!.scentAhead).toBe(false);
+    expect(walkIn(track([...walk, ...sit]), null)!.scentAhead).toBeNull();
+  });
+  it("is null when there is no real walk to read", () => {
+    expect(walkIn(track([pt(START, 0), pt(destination(START, 0, 5), 30)]), 0)).toBeNull();
+    expect(walkIn(track([]), 0)).toBeNull();
   });
 });
