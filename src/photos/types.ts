@@ -32,7 +32,7 @@ export interface PhotoMeta {
 }
 
 /** Where a pin's location came from, so the UI and Esau know how far to trust it. */
-export type PinSource = 'exif' | 'device-gps' | 'manual';
+export type PinSource = 'exif' | 'device-gps' | 'hunt-route' | 'manual';
 
 export type UploadState = 'local-only' | 'queued' | 'uploaded' | 'failed';
 
@@ -58,6 +58,8 @@ export interface PendingPhoto {
   photoId: string;
   fileName: string;
   meta: PhotoMeta;
+  /** Where a recorded hunt route says the hunter was when the picture was taken. Only a suggestion until accepted. */
+  routeSuggestion?: { lng: number; lat: number; offBySeconds: number };
 }
 
 export interface StoredPhoto {

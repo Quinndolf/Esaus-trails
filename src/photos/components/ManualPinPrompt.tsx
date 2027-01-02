@@ -27,7 +27,7 @@ export function ManualPinPrompt() {
       setError("Couldn't get your location. Tap the map instead.");
       return;
     }
-    await placePending(fix.position, 'device-gps');
+    await placePending(fix.position, 'manual');
   }
 
   return (
@@ -42,10 +42,22 @@ export function ManualPinPrompt() {
               ? "This picture never had a location saved. If your camera's location tag is off, turn it on for new pictures. For this one, tap the map where you took it."
               : 'Tap the map where you took it.'}
         </span>
+        {pending.routeSuggestion && (
+          <span>
+            Your hunt route has you about here when it was taken
+            {pending.meta.takenAt ? ` (${new Date(pending.meta.takenAt).toLocaleTimeString(undefined, { timeStyle: 'short' })})` : ''}.
+            Use that spot, or tap the map to put it somewhere else.
+          </span>
+        )}
         {fileStateLine(pending.meta) && <span className="manual-pin__diag">{fileStateLine(pending.meta)}</span>}
         {error && <span className="manual-pin__error">{error}</span>}
       </div>
       <div className="manual-pin__actions">
+        {pending.routeSuggestion && (
+          <button type="button" onClick={() => void placePending({ lng: pending.routeSuggestion!.lng, lat: pending.routeSuggestion!.lat }, 'hunt-route')}>
+            Use hunt route spot
+          </button>
+        )}
         <button type="button" onClick={() => void useMyLocation()} disabled={locating}>
           {locating ? 'Locating…' : 'Use my location'}
         </button>
