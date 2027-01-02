@@ -3,7 +3,7 @@ import { BottomSheet } from "../ui/BottomSheet";
 import { useTools } from "../tools/store";
 import type { Track } from "../tools/types";
 import { cardinal, distance, formatDistance, formatDuration, type LngLat } from "../map/geo";
-import { analyzeTrack, scentCrossings } from "./analyze";
+import { analyzeTrack, scentCrossings, walkIn } from "./analyze";
 import { debriefLines } from "./debrief";
 import { useJournal, type JournalEntry } from "./store";
 import { windAt } from "./windLog";
@@ -66,7 +66,8 @@ function Entry({ e, track, onReplay, onShow, loose }: { e: JournalEntry; track: 
   const lines = useMemo(() => {
     if (!track) return [];
     const checked = hasWind(e) && e.beds.length + e.trails.length > 0;
-    return debriefLines(analyzeTrack(track), { species: e.species ?? "whitetail", weapon: e.weapon }, crossings, checked);
+    const w = walkIn(track, hasWind(e) ? windFor(e)(track.startedAt) : null);
+    return debriefLines(analyzeTrack(track), { species: e.species ?? "whitetail", weapon: e.weapon }, crossings, checked, w);
   }, [e, track, crossings]);
   return (
     <article className="journal-entry">

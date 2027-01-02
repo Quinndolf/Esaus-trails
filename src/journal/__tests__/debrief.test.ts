@@ -26,3 +26,17 @@ describe("debriefLines", () => {
     expect(all).not.toMatch(/photo|note/i);
   });
 });
+
+describe("walk-in line", () => {
+  const walk = { at: Date.UTC(2027, 0, 2, 11, 0), from: [-85.7, 36.75] as [number, number], headingDeg: 45, yards: 240, scentAhead: true };
+  it("says where you walked and warns when the wind sent your scent ahead", () => {
+    const l = debriefLines(base, ctx, [], true, walk).join(" ");
+    expect(l).toContain("240 yd northeast");
+    expect(l).toMatch(/scent ahead/);
+  });
+  it("just states the walk when the wind was fine or unknown", () => {
+    const l = debriefLines(base, ctx, [], true, { ...walk, scentAhead: false }).join(" ");
+    expect(l).toContain("240 yd northeast");
+    expect(l).not.toMatch(/scent ahead/);
+  });
+});
