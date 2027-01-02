@@ -121,27 +121,27 @@ var require_chunkstream = __commonJS({
       this._buffers = null;
       this.emit("close");
     };
-    ChunkStream.prototype._processReadAllowingLess = function(read3) {
+    ChunkStream.prototype._processReadAllowingLess = function(read4) {
       this._reads.shift();
       let smallerBuf = this._buffers[0];
-      if (smallerBuf.length > read3.length) {
-        this._buffered -= read3.length;
-        this._buffers[0] = smallerBuf.slice(read3.length);
-        read3.func.call(this, smallerBuf.slice(0, read3.length));
+      if (smallerBuf.length > read4.length) {
+        this._buffered -= read4.length;
+        this._buffers[0] = smallerBuf.slice(read4.length);
+        read4.func.call(this, smallerBuf.slice(0, read4.length));
       } else {
         this._buffered -= smallerBuf.length;
         this._buffers.shift();
-        read3.func.call(this, smallerBuf);
+        read4.func.call(this, smallerBuf);
       }
     };
-    ChunkStream.prototype._processRead = function(read3) {
+    ChunkStream.prototype._processRead = function(read4) {
       this._reads.shift();
       let pos = 0;
       let count = 0;
-      let data = Buffer.alloc(read3.length);
-      while (pos < read3.length) {
+      let data = Buffer.alloc(read4.length);
+      while (pos < read4.length) {
         let buf = this._buffers[count++];
-        let len = Math.min(buf.length, read3.length - pos);
+        let len = Math.min(buf.length, read4.length - pos);
         buf.copy(data, pos, 0, len);
         pos += len;
         if (len !== buf.length) {
@@ -151,17 +151,17 @@ var require_chunkstream = __commonJS({
       if (count > 0) {
         this._buffers.splice(0, count);
       }
-      this._buffered -= read3.length;
-      read3.func.call(this, data);
+      this._buffered -= read4.length;
+      read4.func.call(this, data);
     };
     ChunkStream.prototype._process = function() {
       try {
         while (this._buffered > 0 && this._reads && this._reads.length > 0) {
-          let read3 = this._reads[0];
-          if (read3.allowLess) {
-            this._processReadAllowingLess(read3);
-          } else if (this._buffered >= read3.length) {
-            this._processRead(read3);
+          let read4 = this._reads[0];
+          if (read4.allowLess) {
+            this._processReadAllowingLess(read4);
+          } else if (this._buffered >= read4.length) {
+            this._processRead(read4);
           } else {
             break;
           }
@@ -1790,12 +1790,12 @@ var require_sync_reader = __commonJS({
     };
     SyncReader.prototype.process = function() {
       while (this._reads.length > 0 && this._buffer.length) {
-        let read3 = this._reads[0];
-        if (this._buffer.length && (this._buffer.length >= read3.length || read3.allowLess)) {
+        let read4 = this._reads[0];
+        if (this._buffer.length && (this._buffer.length >= read4.length || read4.allowLess)) {
           this._reads.shift();
           let buf = this._buffer;
-          this._buffer = buf.slice(read3.length);
-          read3.func.call(this, buf.slice(0, read3.length));
+          this._buffer = buf.slice(read4.length);
+          read4.func.call(this, buf.slice(0, read4.length));
         } else {
           break;
         }
@@ -10563,6 +10563,117 @@ async function fetchSoilNote(b, f) {
   }
 }
 
+// server/ground/gauge.ts
+function parseSites(rdb) {
+  const rows = rdb.split("\n").filter((l) => l && !l.startsWith("#"));
+  if (rows.length < 3) return [];
+  const head = rows[0].split("	");
+  const [iId, iName, iLat, iLng] = ["site_no", "station_nm", "dec_lat_va", "dec_long_va"].map((c) => head.indexOf(c));
+  if ([iId, iName, iLat, iLng].some((i) => i < 0)) return [];
+  const out = [];
+  for (const r of rows.slice(2)) {
+    const c = r.split("	");
+    const lat = Number(c[iLat]), lng = Number(c[iLng]);
+    if (c[iId] && Number.isFinite(lat) && Number.isFinite(lng)) out.push({ id: c[iId], name: c[iName] ?? "", lat, lng });
+  }
+  return out;
+}
+var miles = (lat1, lng1, lat2, lng2) => {
+  const dy = (lat2 - lat1) * 69, dx = (lng2 - lng1) * 69 * Math.cos(lat1 * Math.PI / 180);
+  return Math.hypot(dx, dy);
+};
+function nearestSite(sites, lat, lng) {
+  let best = null, bd = Infinity;
+  for (const s of sites) {
+    const d = miles(lat, lng, s.lat, s.lng);
+    if (d < bd) {
+      bd = d;
+      best = s;
+    }
+  }
+  return best;
+}
+var title = (s) => s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bKy\b/, "KY");
+function gaugeLine(site, distMi, days) {
+  if (days.length < 200) return null;
+  const sorted = days.map((d) => d.cfs).sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  if (!(median > 0)) return null;
+  let peak = days[0];
+  for (const d of days) if (d.cfs > peak.cfs) peak = d;
+  const high = days.filter((d) => d.cfs >= median * 5);
+  const last = high.length ? high[high.length - 1].date : null;
+  return `Creek gauge (USGS ${title(site.name)}, ${distMi.toFixed(1)} mi away): highest flow in ${Math.round(days.length / 365)} years was ${peak.date} (${Math.round(peak.cfs / median)}x the usual flow); ${high.length} high-water days (5x usual or more)${last ? `, the last on ${last}` : ""}. Over its banks, creeks close crossings and push deer to higher ground.`;
+}
+var within = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error("slow")), ms))]);
+var cache = /* @__PURE__ */ new Map();
+var inflight = /* @__PURE__ */ new Map();
+async function fetchGaugeNote(b, f, waitMs = 4e3) {
+  const key = `${((b.north + b.south) / 2).toFixed(2)},${((b.east + b.west) / 2).toFixed(2)}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < 24 * 3600 * 1e3) return hit.note;
+  let p = inflight.get(key);
+  if (!p) {
+    p = read(b, f).then((note) => {
+      if (note) cache.set(key, { at: Date.now(), note });
+      inflight.delete(key);
+      return note;
+    });
+    inflight.set(key, p);
+  }
+  return Promise.race([p, new Promise((r) => setTimeout(() => r(null), waitMs))]);
+}
+async function read(b, f) {
+  try {
+    const lat = (b.north + b.south) / 2, lng = (b.east + b.west) / 2;
+    const pad = 0.3;
+    const siteUrl = `https://waterservices.usgs.gov/nwis/site/?format=rdb&bBox=${(lng - pad).toFixed(4)},${(lat - pad).toFixed(4)},${(lng + pad).toFixed(4)},${(lat + pad).toFixed(4)}&siteType=ST&siteStatus=active&hasDataTypeCd=dv&parameterCd=00060`;
+    const res = await within(f(siteUrl, { headers: { "user-agent": "esaus-trails (hunting map)" } }), 25e3);
+    if (!res.ok) return null;
+    const site = nearestSite(parseSites(await res.text()), lat, lng);
+    if (!site) return null;
+    const dvUrl = `https://waterservices.usgs.gov/nwis/dv/?format=json&sites=${site.id}&parameterCd=00060&statCd=00003&period=P1825D`;
+    const r2 = await within(f(dvUrl, { headers: { "user-agent": "esaus-trails (hunting map)" } }), 25e3);
+    if (!r2.ok) return null;
+    const body = await r2.json();
+    const vals = body.value?.timeSeries?.[0]?.values?.[0]?.value ?? [];
+    const days = vals.map((v) => ({ date: v.dateTime.slice(0, 10), cfs: Number(v.value) })).filter((d) => Number.isFinite(d.cfs) && d.cfs >= 0);
+    return gaugeLine(site, miles(lat, lng, site.lat, site.lng), days);
+  } catch {
+    return null;
+  }
+}
+
+// server/ground/landslides.ts
+function landslideLine(c) {
+  const total = c.points + c.lidar;
+  if (total <= 0) return null;
+  const year = c.years.length ? Math.max(...c.years) : null;
+  return `Landslides (Kentucky Geological Survey, within about 1.5 miles): ${total} mapped${year ? `, the latest known failure in ${year}` : ""}. Steep slopes near them can slide again after heavy rain, so deer and trails avoid them.`;
+}
+var BASE = "https://kgs.uky.edu/arcgis/rest/services/Hazards/LandslideInformationMap/MapServer";
+async function fetchLandslideNote(b, f) {
+  try {
+    const pad = 0.022;
+    const geom = `${(b.west - pad).toFixed(5)},${(b.south - pad).toFixed(5)},${(b.east + pad).toFixed(5)},${(b.north + pad).toFixed(5)}`;
+    const q = (layer, extra) => `${BASE}/${layer}/query?where=1%3D1&geometry=${geom}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&${extra}&f=json`;
+    const get = async (url) => {
+      const res = await Promise.race([f(url, { headers: { "user-agent": "esaus-trails (hunting map)" } }), new Promise((_, r) => setTimeout(() => r(new Error("slow")), 5e3))]);
+      if (!res.ok) throw new Error(`kgs ${res.status}`);
+      return res.json();
+    };
+    const [pts, lidar, recs] = await Promise.all([
+      get(q(0, "returnCountOnly=true")),
+      get(q(2, "returnCountOnly=true")),
+      get(q(0, "outFields=FailureYear&returnGeometry=false&resultRecordCount=200"))
+    ]);
+    const years = (recs.features ?? []).map((x) => x.attributes?.FailureYear).filter((y) => typeof y === "number" && y > 1900 && y < 2100);
+    return landslideLine({ points: Number(pts.count) || 0, lidar: Number(lidar.count) || 0, years });
+  } catch {
+    return null;
+  }
+}
+
 // node_modules/@petamoriken/float16/src/_util/messages.mjs
 var CANNOT_CONVERT_UNDEFINED_OR_NULL_TO_OBJECT = "Cannot convert undefined or null to object";
 
@@ -11413,10 +11524,10 @@ var GeoTIFFImage = class {
    * @param {Boolean} cache Whether or not decoded tiles shall be cached
    * @param {import('./source/basesource.js').BaseSource} source The datasource to read from
    */
-  constructor(fileDirectory, littleEndian, cache2, source) {
+  constructor(fileDirectory, littleEndian, cache3, source) {
     this.fileDirectory = fileDirectory;
     this.littleEndian = littleEndian;
-    this.tiles = cache2 ? [] : null;
+    this.tiles = cache3 ? [] : null;
     this.isTiled = !fileDirectory.hasTag("StripOffsets");
     const planarConfiguration = fileDirectory.getValue("PlanarConfiguration") ?? 1;
     if (planarConfiguration !== 1 && planarConfiguration !== 2) {
@@ -12612,11 +12723,11 @@ var QuickLRU = class extends Map {
     this._size = 0;
   }
   // TODO: Use private class methods when targeting Node.js 16.
-  _emitEvictions(cache2) {
+  _emitEvictions(cache3) {
     if (typeof this.onEviction !== "function") {
       return;
     }
-    for (const [key, item] of cache2) {
+    for (const [key, item] of cache3) {
       this.onEviction(key, item.value);
     }
   }
@@ -12638,8 +12749,8 @@ var QuickLRU = class extends Map {
   _getItemValue(key, item) {
     return item.expiry ? this._getOrDeleteIfExpired(key, item) : item.value;
   }
-  _peek(key, cache2) {
-    const item = cache2.get(key);
+  _peek(key, cache3) {
+    const item = cache3.get(key);
     return this._getItemValue(key, item);
   }
   _set(key, value) {
@@ -14335,9 +14446,9 @@ function ndviLine(ndvi, day) {
   return `Satellite (Sentinel-2, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}): ${green}% of this map is still green (conifers, winter crops or food plots) and ${bare}% is bare or cut ground.`;
 }
 function fetchRecentNdviNote(b, f) {
-  return Promise.race([read(b, f), new Promise((r) => setTimeout(() => r(null), 5e3))]);
+  return Promise.race([read2(b, f), new Promise((r) => setTimeout(() => r(null), 5e3))]);
 }
-async function read(b, f) {
+async function read2(b, f) {
   try {
     const res = await f("https://earth-search.aws.element84.com/v1/search", {
       method: "POST",
@@ -14446,16 +14557,16 @@ function wetnessFrom(d) {
   return Math.round(Math.min(1, w / 50) * 100) / 100;
 }
 var iso = (d) => d.toISOString().slice(0, 10);
-var cache = /* @__PURE__ */ new Map();
+var cache2 = /* @__PURE__ */ new Map();
 async function fetchClimate(b, f, now = /* @__PURE__ */ new Date()) {
   const key = `${((b.north + b.south) / 2).toFixed(2)},${((b.east + b.west) / 2).toFixed(2)}`;
-  const hit = cache.get(key);
+  const hit = cache2.get(key);
   if (hit && now.getTime() - hit.at < 6 * 3600 * 1e3) return hit;
-  const got = await read2(b, f, now);
-  if (got.note) cache.set(key, { at: now.getTime(), ...got });
+  const got = await read3(b, f, now);
+  if (got.note) cache2.set(key, { at: now.getTime(), ...got });
   return got;
 }
-async function read2(b, f, now) {
+async function read3(b, f, now) {
   try {
     const end = new Date(now.getTime() - 2 * 864e5);
     const start = new Date(end.getTime() - YEARS * 365 * 864e5);
@@ -14727,7 +14838,7 @@ async function buildTerrain(b, cols, rows, f, retryDelayMs) {
   let demNote = "Elevation: Copernicus 90 m DEM via Open-Meteo, so small benches and creek banks can be smoothed out.";
   let cacheable = true;
   let retryLater = false;
-  const [elevationM, cover, crop, greenness, soilNote, satNote, cropHistNote] = await Promise.all([
+  const [elevationM, cover, crop, greenness, soilNote, satNote, cropHistNote, gaugeNote, slideNote] = await Promise.all([
     fetchElevationWithSource(b, f, cols, rows, { retryDelayMs }).then((r) => {
       if (r.retryLater) retryLater = true;
       if (r.source === "3dep") demNote = "Elevation: USGS 3DEP, about 10 m, so benches, saddles and draws show.";
@@ -14752,11 +14863,15 @@ async function buildTerrain(b, cols, rows, f, retryDelayMs) {
     }),
     fetchSoilNote(b, f),
     fetchRecentNdviNote(b, f),
-    fetchCropHistoryNote(b, (box, year) => fetchCrops(box, f, 16, 16, year))
+    fetchCropHistoryNote(b, (box, year) => fetchCrops(box, f, 16, 16, year)),
+    fetchGaugeNote(b, f),
+    fetchLandslideNote(b, f)
   ]);
   if (soilNote) notes.push(soilNote);
   if (satNote) notes.push(satNote);
   if (cropHistNote) notes.push(cropHistNote);
+  if (gaugeNote) notes.push(gaugeNote);
+  if (slideNote) notes.push(slideNote);
   return { terrain: { elevationM, cover, crop, greenness, notes: [demNote, ...notes], ...retryLater && cacheable ? { expiresAt: Date.now() + DEP_BREAKER_MS } : {} }, cacheable };
 }
 async function buildGroundBbox(b, cols, rows, opts = {}) {
