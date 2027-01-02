@@ -38,7 +38,9 @@ export function ManualPinPrompt() {
         <span>
           {pending.meta.locationStripped
             ? 'Your phone removed the location when you picked it. Try "Browse files" to keep it, or tap the map where you took it.'
-            : 'Tap the map where you took it.'}
+            : pending.meta.read && !pending.meta.read.failed
+              ? "This picture never had a location saved. If your camera's location tag is off, turn it on for new pictures. For this one, tap the map where you took it."
+              : 'Tap the map where you took it.'}
         </span>
         {fileStateLine(pending.meta) && <span className="manual-pin__diag">{fileStateLine(pending.meta)}</span>}
         {error && <span className="manual-pin__error">{error}</span>}
