@@ -1,11 +1,12 @@
 import type { Map as MLMap } from 'maplibre-gl';
 import { groundFits, viewBbox, type Bbox } from './ground';
 import { useHour } from './store';
+import { readProperty } from '../property/store';
 
 /** The ground Esau should read for what is on screen right now. */
 export function viewGround(map: MLMap): Bbox {
   const b = map.getBounds();
-  return viewBbox({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() });
+  return viewBbox({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, readProperty()?.boundary);
 }
 
 /** Re-read the ground when the map has moved or zoomed to a different scale. Keeps the hour the slider is on. */

@@ -22,6 +22,33 @@ describe('viewBbox', () => {
   });
 });
 
+describe('viewBbox with a farm boundary', () => {
+  // A farm about 0.7 mi across, west of the screen's middle.
+  const farm: [number, number][] = [[-85.715, 36.995], [-85.705, 36.995], [-85.705, 37.005], [-85.715, 37.005]];
+  it('reads the whole farm when the screen is on it, wherever it is panned', () => {
+    const left = viewBbox(around(37, -85.712, 0.004, 0.005), farm);
+    const right = viewBbox(around(37.001, -85.708, 0.004, 0.005), farm);
+    expect(left).toEqual(right);
+    expect(left.west).toBeLessThan(-85.715);
+    expect(left.east).toBeGreaterThan(-85.705);
+    expect(left.south).toBeLessThan(36.995);
+    expect(left.north).toBeGreaterThan(37.005);
+  });
+  it('follows the screen again when it is far from the farm', () => {
+    const v = around(37.2, -85.3, 0.01, 0.012);
+    expect(viewBbox(v, farm)).toEqual(viewBbox(v));
+  });
+  it('is unchanged with no boundary or a line', () => {
+    const v = around(37, -85.7, 0.01, 0.012);
+    expect(viewBbox(v, null)).toEqual(viewBbox(v));
+    expect(viewBbox(v, [[0, 0], [1, 1]])).toEqual(viewBbox(v));
+  });
+  it('still caps a huge boundary at 2 mi', () => {
+    const big: [number, number][] = [[-86, 36.5], [-85, 36.5], [-85, 37.5], [-86, 37.5]];
+    expect(miLat(viewBbox(around(37, -85.5, 0.01, 0.012), big))).toBeCloseTo(2, 2);
+  });
+});
+
 describe('groundFits', () => {
   const g = around(37, -85.7, 0.0145, 0.018);
   it('keeps the grid when the view is near its center at the same scale', () => {
