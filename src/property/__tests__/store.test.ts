@@ -27,3 +27,16 @@ describe('my property (phone only)', () => {
     expect(readProperty()).toBeNull();
   });
 });
+
+describe('farm boundary', () => {
+  beforeEach(() => localStorage.clear());
+  const ring: [number, number][] = [[-85.3, 37.6], [-85.29, 37.6], [-85.29, 37.61]];
+  it('is kept with the property', () => {
+    saveProperty({ center: [-85.3, 37.6], zoom: 15, boundary: ring });
+    expect(readProperty()?.boundary).toEqual(ring);
+  });
+  it('drops a bad boundary but keeps the property', () => {
+    localStorage.setItem('esau-property', JSON.stringify({ center: [-85.3, 37.6], zoom: 15, boundary: [[1, 2]] }));
+    expect(readProperty()).toEqual({ center: [-85.3, 37.6], zoom: 15 });
+  });
+});

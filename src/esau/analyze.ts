@@ -26,6 +26,8 @@ export interface Analysis {
 }
 
 export interface AnalyzeInput {
+  /** The hunter's farm boundary, if drawn: sit spots stay inside it. */
+  boundary?: LngLat[] | null;
   /** Pass the ground grid (with `cover`, and `forestType` when known) so squirrels can be read. */
   grid: ElevationGrid & { cover?: ArrayLike<number>; forestType?: ArrayLike<number> };
   movement: Pick<MovementHour, "trails" | "beds">;
@@ -134,6 +136,7 @@ function deerInput(i: AnalyzeInput): SitSpotInput {
     setup: i.setup,
     hunter: i.hunter ?? undefined,
     within: i.view ?? undefined,
+    inside: i.boundary ?? undefined,
   };
 }
 

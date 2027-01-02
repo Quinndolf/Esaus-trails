@@ -100,4 +100,15 @@ export interface Bounds {
   north: number;
 }
 
+/** Ray-casting point-in-polygon on [lng, lat] (fine at farm scale). A ring with fewer than 3 points contains nothing. */
+export function insidePolygon(ring: LngLat[], [x, y]: LngLat): boolean {
+  if (ring.length < 3) return false;
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]!, [xj, yj] = ring[j]!;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
 export const insideBounds = (b: Bounds, [lng, lat]: LngLat) => lng >= b.west && lng <= b.east && lat >= b.south && lat <= b.north;

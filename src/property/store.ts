@@ -7,6 +7,8 @@ import type { LngLat } from '../map/geo';
 export interface Property {
   center: LngLat;
   zoom: number;
+  /** The edge of the farm, drawn by the hunter. Sit spots stay inside it. Absent until drawn. */
+  boundary?: LngLat[];
 }
 
 const KEY = 'esau-property';
@@ -17,7 +19,10 @@ export function readProperty(): Property | null {
     const c = v?.center;
     if (!Array.isArray(c) || c.length !== 2 || !c.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
     if (typeof v.zoom !== 'number' || !Number.isFinite(v.zoom)) return null;
-    return { center: [c[0], c[1]], zoom: v.zoom };
+    const b = Array.isArray(v.boundary) && v.boundary.length >= 3 && v.boundary.every((q: unknown) => Array.isArray(q) && q.length === 2 && q.every((n) => typeof n === 'number' && Number.isFinite(n)))
+      ? (v.boundary as [number, number][]).map((q) => [q[0], q[1]] as LngLat)
+      : undefined;
+    return { center: [c[0], c[1]], zoom: v.zoom, ...(b ? { boundary: b } : {}) };
   } catch {
     return null;
   }

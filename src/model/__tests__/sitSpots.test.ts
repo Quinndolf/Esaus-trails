@@ -264,3 +264,24 @@ describe('stay or move: range is measured to the trail line', () => {
     expect(sitVerdict(input, [BOX.east + 0.05, BOX.north])).toBeNull();
   });
 });
+
+describe('sit spots inside the farm boundary', () => {
+  const south = cellCenter(grid, 16 * BOX.cols + 16)[1];
+  // Only the part of the map north of the trail row: a north-side boundary.
+  const northHalf: LngLat[] = [
+    [BOX.west, south],
+    [BOX.east, south],
+    [BOX.east, BOX.north],
+    [BOX.west, BOX.north],
+  ];
+  it('keeps every pick inside the boundary, even when the trail is on the edge', () => {
+    const r = run({ windFromDeg: () => 0, inside: northHalf, max: 5 });
+    expect(r.spots.length).toBeGreaterThan(0);
+    for (const s of r.spots) expect(s.lngLat[1]).toBeGreaterThanOrEqual(south);
+  });
+  it('changes nothing with no boundary, or a line too short to be one', () => {
+    const base = run();
+    expect(run({ inside: [] }).spots).toEqual(base.spots);
+    expect(run({ inside: [[BOX.west, BOX.south], [BOX.east, BOX.north]] }).spots).toEqual(base.spots);
+  });
+});

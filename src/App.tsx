@@ -85,6 +85,7 @@ export function App() {
   const [start] = useState(() => lastKnownFix());
   const [property, setProperty] = useState(() => readProperty());
   const recording = useTools((s) => s.recording != null);
+  const hasAreaShape = useTools((s) => s.shapes.some((x) => x.kind === 'area'));
   const visible = usePageVisible();
   useWindLog(recording);
   const replayAt = useReplayMarker(map);
@@ -373,7 +374,7 @@ export function App() {
         onSetProperty={() => {
           if (!map) return;
           const c = map.getCenter();
-          const next = { center: [c.lng, c.lat] as LngLat, zoom: Math.min(16, Math.max(14, map.getZoom())) };
+          const next = { ...(property ?? {}), center: [c.lng, c.lat] as LngLat, zoom: Math.min(16, Math.max(14, map.getZoom())) };
           saveProperty(next);
           setProperty(next);
           setNotice('Saved. The app opens on this spot from now on.');
@@ -381,6 +382,24 @@ export function App() {
         onClearProperty={() => {
           clearProperty();
           setProperty(null);
+        }}
+        hasArea={hasAreaShape}
+        hasBoundary={!!property?.boundary}
+        onSetBoundary={() => {
+          const area = useTools.getState().shapes.find((x) => x.kind === 'area');
+          if (!area || area.points.length < 3) return;
+          const base = property ?? (map ? { center: [map.getCenter().lng, map.getCenter().lat] as LngLat, zoom: Math.min(16, Math.max(14, map.getZoom())) } : null);
+          if (!base) return;
+          const next = { ...base, boundary: area.points };
+          saveProperty(next);
+          setProperty(next);
+          setNotice('Boundary saved. Sit spots stay inside it; the land around it still shows where deer come from.');
+        }}
+        onClearBoundary={() => {
+          if (!property) return;
+          const { boundary: _drop, ...rest } = property;
+          saveProperty(rest);
+          setProperty(rest);
         }}
       />
       <JournalSheet open={sheet === 'journal'} onClose={() => setSheet(null)} onReplay={replayAt} onShow={showRoute} />
