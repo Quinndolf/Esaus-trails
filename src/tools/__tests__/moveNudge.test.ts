@@ -45,6 +45,13 @@ describe('moveNudges', () => {
     const sunrise = T0 + 1 * H;
     expect(moveNudges({ ...base, now: sunrise + 45 * 60e3, sunrise }).map((x) => x.id)).toEqual(['thermal_flip']);
   });
+  it('says move when Esau rates where you sit poorly, but not in the first 20 minutes', () => {
+    const spotCall = { pct: 30, detail: 'Where you stand: no predicted deer trail within 40 yd.' };
+    expect(moveNudges({ ...base, now: T0 + 10 * 60e3, spotCall }).map((x) => x.id)).toEqual([]);
+    const n = moveNudges({ ...base, now: T0 + 25 * 60e3, spotCall });
+    expect(n.map((x) => x.id)).toEqual(['move_spot']);
+    expect(n[0].detail).toContain('no predicted deer trail');
+  });
   it('never guesses: no wind data, no wind nudge', () => {
     expect(moveNudges({ ...base, windThen: null, windNow: 90 })).toEqual([]);
   });

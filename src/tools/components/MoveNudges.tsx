@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { nearestHour, useEsau } from '../../esau/ui/store';
 import { samplesBetween, windAt } from '../../journal/windLog';
+import { verdictWords } from '../../esau/ui/VerdictCard';
 import { sunTimes } from '../../model/sun';
 import { moveNudges, sitStartedAt, type MoveNudge } from '../moveNudge';
 import { useTools } from '../store';
@@ -21,11 +22,13 @@ function useNudges(): { sitStart: number | null; nudges: MoveNudge[] } {
   const grid = useEsau.getState().grid;
   const windNow = grid?.weather.hours[nearestHour(grid, new Date(now))]?.windFrom ?? null;
   const windThen = windAt(samplesBetween(recording.startedAt - 3600e3, now), sitStart)?.fromDeg ?? null;
+  const v = useEsau.getState().analysis?.verdict;
+  const spotCall = v && v.of === 'hunter' && !v.stay ? { pct: v.pct, detail: verdictWords(v).detail } : null;
   const [lng, lat] = last?.lngLat ?? [NaN, NaN];
   const sun = last ? sunTimes(new Date(now), lat, lng) : null;
   return {
     sitStart,
-    nudges: moveNudges({ now, sitStart, windThen, windNow, sunrise: sun?.sunrise?.getTime() ?? null, sunset: sun?.sunset?.getTime() ?? null }),
+    nudges: moveNudges({ now, sitStart, windThen, windNow, sunrise: sun?.sunrise?.getTime() ?? null, sunset: sun?.sunset?.getTime() ?? null, spotCall }),
   };
 }
 

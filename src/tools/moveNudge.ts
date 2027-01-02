@@ -5,12 +5,14 @@ import type { TrackPoint } from './types';
 export const LONG_SIT_MS = 3 * 3600e3;
 const SAT_WITHIN_M = 50;
 const WIND_SWING_DEG = 60;
+/** Don't second-guess a spot the moment the hunter settles into it. */
+const SETTLE_MS = 20 * 60e3;
 /** Thermals turn over around sunrise (warm air starts climbing) and sunset (cool air starts sinking). */
 const FLIP_BEFORE_SUNSET_MS = 45 * 60e3;
 const FLIP_AFTER_SUNRISE_MS = 90 * 60e3;
 
 export interface MoveNudge {
-  id: 'wind_swung' | 'long_sit' | 'thermal_flip';
+  id: 'wind_swung' | 'long_sit' | 'thermal_flip' | 'move_spot';
   title: string;
   detail: string;
 }
@@ -40,6 +42,8 @@ export interface NudgeInput {
   windNow: number | null;
   sunrise: number | null;
   sunset: number | null;
+  /** Esau's read of where the hunter is sitting, only when it says move. Null when it says stay or has no read. */
+  spotCall?: { pct: number; detail: string } | null;
 }
 
 /** Plain reasons to move or re-check, from what is known. Nothing here is guessed: no reading, no nudge. */
@@ -54,6 +58,9 @@ export function moveNudges(i: NudgeInput): MoveNudge[] {
         detail: `It blew from the ${compass(i.windThen)} when you sat down and now comes from the ${compass(i.windNow)}. Your scent is going somewhere new. Check it against the trails before you stay.`,
       });
     }
+  }
+  if (i.spotCall && i.sitStart != null && i.now - i.sitStart >= SETTLE_MS) {
+    out.push({ id: 'move_spot', title: 'Esau says move', detail: i.spotCall.detail });
   }
   if (i.sitStart != null && i.now - i.sitStart >= LONG_SIT_MS) {
     out.push({
