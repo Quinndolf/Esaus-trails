@@ -21,6 +21,15 @@ describe('readPhotoMeta', () => {
     expect(meta.altitude).toBeCloseTo(-86, 1);
   });
 
+  it('flags a blank 0,0 location as removed by the phone, not as a real place', async () => {
+    const meta = await readPhotoMeta(jpegFile({ lat: 0, lng: 0, takenAt: '2026:11:08 06:42:10' }));
+    expect(meta.position).toBeNull();
+    expect(meta.locationStripped).toBe(true);
+    const real = await readPhotoMeta(jpegFile({ lat: 37.5, lng: -84.5 }));
+    expect(real.locationStripped).toBe(false);
+    expect((await readPhotoMeta(jpegFile(null))).locationStripped).toBeFalsy();
+  });
+
   it('returns nulls for a photo with no EXIF', async () => {
     const meta = await readPhotoMeta(jpegFile(null));
     expect(meta.position).toBeNull();

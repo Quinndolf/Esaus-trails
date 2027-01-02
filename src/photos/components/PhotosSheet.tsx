@@ -2,7 +2,7 @@ import { BottomSheet } from '../../ui/BottomSheet';
 import type { PhotoPin } from '../types';
 import { CameraIcon } from './AddPhotoButton';
 import { PhotoList } from './PhotoList';
-import { usePhotoPicker } from './usePhotoPicker';
+import { isAndroid, usePhotoPicker } from './usePhotoPicker';
 
 interface Props {
   open: boolean;
@@ -27,6 +27,11 @@ export function PhotosSheet({ open, onClose, onPick }: Props) {
           <button type="button" onClick={picker.chooseFromRoll} disabled={picker.busy}>
             Camera roll
           </button>
+          {isAndroid() && (
+            <button type="button" onClick={picker.browseFiles} disabled={picker.busy}>
+              Browse files
+            </button>
+          )}
         </div>
         <PhotoList
           onPick={(pin) => {

@@ -42,6 +42,7 @@ export async function readPhotoMeta(file: Blob): Promise<PhotoMeta> {
     heading: toNumber(raw.GPSImgDirection),
     width: toNumber(raw.ExifImageWidth ?? raw.ImageWidth),
     height: toNumber(raw.ExifImageHeight ?? raw.ImageHeight),
+    locationStripped: raw.latitude === 0 && raw.longitude === 0,
   };
 }
 

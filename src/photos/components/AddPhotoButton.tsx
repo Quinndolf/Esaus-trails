@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { usePhotoPicker } from './usePhotoPicker';
+import { isAndroid, usePhotoPicker } from './usePhotoPicker';
 
 /** Floating camera button with a small take/choose menu. */
 export function AddPhotoButton({ className = 'fab' }: { className?: string }) {
@@ -16,6 +16,11 @@ export function AddPhotoButton({ className = 'fab' }: { className?: string }) {
           <button type="button" role="menuitem" onClick={picker.chooseFromRoll}>
             Choose from camera roll
           </button>
+          {isAndroid() && (
+            <button type="button" role="menuitem" onClick={picker.browseFiles}>
+              Browse files (keeps location)
+            </button>
+          )}
         </div>
       )}
       <button
