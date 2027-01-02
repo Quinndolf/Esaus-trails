@@ -1,3 +1,4 @@
+import { readProperty } from '../../property/store';
 import type { LatLng } from '../types';
 import { analyzeHour, type Analysis } from '../analyze';
 import { nearestHour, useEsau } from './store';
@@ -23,6 +24,7 @@ export function analysisForSlider(sit: LatLng | null): Analysis | null {
     sit: sit ? ([sit.lng, sit.lat] as LngLat) : null,
     hunter: e.hunter ? ([e.hunter.lng, e.hunter.lat] as LngLat) : null,
     view: e.view,
+    boundary: readProperty()?.boundary ?? null,
     // With a sit spot chosen, look a few hours ahead so Esau can warn before the wind turns on you.
     windLater: sit ? windAhead(h.conditions, h.date) : undefined,
     scent: hc.scent,

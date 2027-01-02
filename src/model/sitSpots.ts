@@ -1,4 +1,4 @@
-import { angleDiff, bearingBetween, cardinal, cellAt, cellCenter, cellSize, insideBounds, stepYards, yardsBetween, M_TO_YD, type Bounds, type LngLat } from './geo';
+import { angleDiff, bearingBetween, cardinal, cellAt, cellCenter, cellSize, insideBounds, insidePolygon, stepYards, yardsBetween, M_TO_YD, type Bounds, type LngLat } from './geo';
 import { resample } from './scent';
 import type { Bed, Trail } from './movement';
 import type { ElevationGrid } from './types';
@@ -110,6 +110,8 @@ export interface SitSpotInput {
   max?: number;
   /** Only pick inside this box (the map on screen). Traffic from the whole grid still counts. */
   within?: Bounds;
+  /** The hunter's own ground. Sit spots are picked inside it; deer traffic from the land around it still counts. */
+  inside?: LngLat[];
 }
 
 export interface SitSpotResult {
@@ -231,6 +233,10 @@ export function topSitSpots(input: SitSpotInput): SitSpotResult {
   if (input.within) {
     const box = input.within;
     for (let k = cands.length - 1; k >= 0; k--) if (!insideBounds(box, cands[k]!.at)) cands.splice(k, 1);
+  }
+  if (input.inside && input.inside.length >= 3) {
+    const ring = input.inside;
+    for (let k = cands.length - 1; k >= 0; k--) if (!insidePolygon(ring, cands[k]!.at)) cands.splice(k, 1);
   }
   if (!cands.length) return { spots: [], unsure: true };
 

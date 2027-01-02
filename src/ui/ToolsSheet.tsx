@@ -21,10 +21,15 @@ interface Props {
   onGoProperty: () => void;
   onSetProperty: () => void;
   onClearProperty: () => void;
+  /** Set when a drawn area exists; makes the newest one the farm boundary. */
+  hasArea: boolean;
+  hasBoundary: boolean;
+  onSetBoundary: () => void;
+  onClearBoundary: () => void;
 }
 
 /** The Swiss-army knife: every map tool in one sheet. */
-export function ToolsSheet({ open, onClose, onPhotos, onMarkLocation, onSaved, onCalls, hasCalls, callsHint, onDone, onJournal, onGotOne, hasProperty, onGoProperty, onSetProperty, onClearProperty }: Props) {
+export function ToolsSheet({ open, onClose, onPhotos, onMarkLocation, onSaved, onCalls, hasCalls, callsHint, onDone, onJournal, onGotOne, hasProperty, onGoProperty, onSetProperty, onClearProperty, hasArea, hasBoundary, onSetBoundary, onClearBoundary }: Props) {
   const setMode = useTools((s) => s.setMode);
   const recording = useTools((s) => s.recording);
   const startTrack = useTools((s) => s.startTrack);
@@ -44,10 +49,17 @@ export function ToolsSheet({ open, onClose, onPhotos, onMarkLocation, onSaved, o
       ]
     : [{ id: 'prop-set', name: 'Set my property', hint: 'Center the map on your land first', run: pick(onSetProperty) }];
 
+  const boundary = hasBoundary
+    ? [{ id: 'bound-clear', name: 'Forget my boundary', hint: 'Sit spots can go anywhere again', run: pick(onClearBoundary) }]
+    : hasArea
+      ? [{ id: 'bound-set', name: 'Use my last area as my boundary', hint: 'Sit spots stay on your land', run: pick(onSetBoundary) }]
+      : [{ id: 'bound-how', name: 'Mark my boundary', hint: 'Draw area around your land, save it, then tap here', run: pick(() => setMode('draw-area')) }];
+
   const tools = [
     { id: 'mark', name: 'Mark my location', hint: 'Red X where you stand', run: pick(onMarkLocation), primary: true },
     { id: 'drop', name: 'Drop waypoint', hint: 'Tap the map to place it', run: pick(() => setMode('drop-waypoint')) },
     ...property,
+    ...boundary,
     { id: 'saved', name: 'My Marks', hint: counts ? `${counts} saved` : 'Waypoints, photos, tracks', run: onSaved },
     { id: 'photos', name: 'Photos', hint: 'Take or add a photo', run: onPhotos },
     ...(hasCalls ? [{ id: 'calls', name: 'Calls', hint: callsHint, run: onCalls }] : []),
